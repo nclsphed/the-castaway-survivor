@@ -1,0 +1,3351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Castaway Survivor — Survival Mode (Open World) 3D</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a1420;
+    font-family: "Trebuchet MS", Verdana, Geneva, sans-serif; }
+  #wrap { position: fixed; inset: 0; }
+  #game { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  .panel { position: absolute; background: rgba(8, 16, 26, 0.72); border: 1px solid rgba(255, 210, 110, 0.35);
+    border-radius: 8px; color: #f3e9d2; box-shadow: 0 2px 10px rgba(0,0,0,0.45); z-index: 6; }
+  #hud-tl { top: 12px; left: 12px; padding: 10px 12px; min-width: 250px; }
+  #day-label { display: inline-block; font-size: 17px; font-weight: bold; letter-spacing: 1px;
+    background: rgba(255, 210, 110, 0.16); border: 1px solid rgba(255, 210, 110, 0.5);
+    padding: 3px 10px; border-radius: 5px; margin-bottom: 8px; }
+  .bar-row { display: flex; align-items: center; gap: 7px; margin-top: 6px; }
+  .bar-ico { width: 20px; text-align: center; font-size: 15px; }
+  .bar { flex: 1; height: 17px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; transition: width 0.25s ease; }
+  #hp-fill { background: linear-gradient(180deg, #ff5a4e, #c81e12); }
+  #hg-fill { background: linear-gradient(180deg, #ffb03a, #e07b00); }
+  .bar-pct { width: 42px; text-align: right; font-size: 13px; font-weight: bold; }
+  #hud-header { top: 10px; left: 50%; transform: translateX(-50%); padding: 7px 26px 8px; text-align: center; }
+  #hud-header h1 { font-size: 21px; letter-spacing: 3px; color: #ffe9b0; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
+  #objective { font-size: 12.5px; color: #cfe8c0; margin-top: 3px; letter-spacing: 0.5px; }
+  #craft-panel { top: 128px; left: 12px; width: 216px; padding: 9px 9px 7px; }
+  #craft-panel h2 { font-size: 14px; letter-spacing: 1px; color: #ffe9b0; margin-bottom: 2px; }
+  #mat-counts { font-size: 11.5px; color: #bcd8ff; margin-bottom: 7px; line-height: 1.5; white-space: nowrap; }
+  /* Craft rows: the old button class and the clickable row class share one
+     look — same flex layout, same gold afford state, same damage label. */
+  .craft-btn, .craft-row { display: flex; align-items: center; gap: 7px; width: 100%; padding: 4px 5px; margin-top: 4px;
+    background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255,255,255,0.22); border-radius: 6px;
+    color: #f3e9d2; font-family: inherit; font-size: 12px; text-align: left; flex-wrap: wrap; cursor: pointer; }
+  .craft-btn:hover:not(.cant-afford), .craft-row:hover:not(.cant-afford) { background: rgba(255, 210, 110, 0.22); border-color: #ffd26e; }
+  /* Rows are NEVER disabled — an unaffordable row only dims, so the player
+     can still click it and learn what it needs. */
+  .craft-btn.cant-afford, .craft-row.cant-afford { opacity: 0.42; }
+  .craft-btn.cant-afford { cursor: default; }
+  .craft-btn.can-craft, .craft-row.can-craft { border-color: #ffd26e; box-shadow: 0 0 8px rgba(255, 210, 110, 0.45); }
+  .craft-btn.armed, .craft-row.armed { border-color: #7dff8a; background: rgba(80, 255, 120, 0.18); }
+  .craft-btn .cost, .craft-row .cost { flex-basis: 100%; text-align: right; font-size: 10.5px; color: #ffd26e; white-space: nowrap; }
+  .craft-btn canvas, .craft-row canvas { flex: none; }
+  /* Damage ranking: strongest weapon first. */
+  .craft-btn .dmg, .craft-row .dmg { font-size: 10.5px; font-weight: bold; color: #ff9a6e; white-space: nowrap; }
+  .craft-btn .key, .craft-row .key { display: inline-block; min-width: 20px; text-align: center; font-size: 10px; font-weight: bold; color: #241a05; background: #ffd26e; border-radius: 4px; padding: 1px 4px; }
+  /* Eat and Demolish share one button base; each keeps its own colours. */
+  #btn-eat, #btn-demolish { margin-top: 6px; font-size: 15px; font-weight: bold; font-family: inherit;
+    border-radius: 8px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.45); }
+  #btn-demolish { margin-left: 6px; padding: 9px 16px; color: #ffe9b0; background: linear-gradient(180deg, #8a4a2b, #6b3018); border: 2px solid #ffb03a; }
+  #btn-demolish:hover { filter: brightness(1.15); }
+  #btn-eat { padding: 9px 22px; color: #241a05; background: linear-gradient(180deg, #ffd97a, #e8a91c); border: 2px solid #fff0bd; }
+  #btn-eat:hover { filter: brightness(1.12); }
+  #btn-eat.no-food { opacity: 0.45; }
+  #hotbar-wrap { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); text-align: center; z-index: 6; }
+  #hotbar { display: flex; gap: 6px; padding: 7px; background: rgba(8, 16, 26, 0.72);
+    border: 1px solid rgba(255, 210, 110, 0.35); border-radius: 9px; }
+  .slot { position: relative; width: 56px; height: 56px; background: rgba(255,255,255,0.06);
+    border: 2px solid rgba(255,255,255,0.25); border-radius: 7px; }
+  .slot.active { border-color: #ffd26e; box-shadow: 0 0 10px rgba(255, 210, 110, 0.75); }
+  .slot .num { position: absolute; top: 1px; left: 4px; font-size: 11px; font-weight: bold; color: #ffe9b0; }
+  .slot .cnt { position: absolute; bottom: 1px; right: 4px; font-size: 12px; font-weight: bold; color: #fff; }
+  .slot canvas { position: absolute; inset: 0; margin: auto; }
+  #hotbar-label { font-size: 12px; letter-spacing: 2px; color: #ffe9b0; text-shadow: 0 1px 3px #000; margin-bottom: 4px; }
+  #minimap-wrap { position: absolute; right: 12px; bottom: 12px; padding: 6px; }
+  #minimap-wrap .cap { font-size: 11px; letter-spacing: 2px; color: #ffe9b0; text-align: center; margin-bottom: 4px; }
+  #minimap { display: block; border-radius: 5px; background: #0b2233; }
+  #warn { position: absolute; top: 84px; left: 50%; transform: translateX(-50%); padding: 6px 16px;
+    background: rgba(160, 20, 10, 0.82); border: 1px solid #ff8a7a; border-radius: 6px; color: #fff;
+    font-size: 14px; font-weight: bold; letter-spacing: 1px; display: none; z-index: 6; }
+  #toast { position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%); color: #ffe9b0;
+    font-size: 15px; font-weight: bold; text-shadow: 0 2px 4px #000; pointer-events: none; opacity: 0; z-index: 6; }
+  /* Fix round 6: placement hint shows the R rotation key. */
+  #place-hint { position: absolute; bottom: 205px; left: 50%; transform: translateX(-50%); padding: 7px 16px;
+    background: rgba(8,16,26,0.88); border: 1px solid #7dff8a; border-radius: 8px; color: #d8ffd8;
+    font-size: 13px; font-weight: bold; z-index: 6; display: none; pointer-events: none; white-space: nowrap; }
+  #vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(200, 0, 0, 0.55) 100%); }
+  #fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
+  .fx-pop { position: absolute; transform: translate(-50%, -50%); font-size: 13px; font-weight: bold;
+    text-shadow: 0 1px 3px #000; white-space: nowrap; }
+  .hpbar { position: absolute; width: 38px; height: 6px; background: rgba(0,0,0,0.65);
+    border: 1px solid rgba(0,0,0,0.85); transform: translate(-50%, -50%); }
+  .hpbar > div { height: 100%; background: #ff3b2f; }
+  .hpbar.nodebar > div { background: #ffd26e; }
+  .hpbar.structbar > div { background: #ff8a7a; }
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(6, 12, 20, 0.78); z-index: 10; overflow-y: auto; }
+  .overlay.hidden { display: none; }
+  .card { width: 520px; max-width: 92vw; margin: auto; padding: 30px 34px; text-align: center;
+    background: linear-gradient(180deg, rgba(20, 34, 52, 0.96), rgba(10, 18, 30, 0.96));
+    border: 2px solid rgba(255, 210, 110, 0.55); border-radius: 14px; color: #f3e9d2;
+    /* Fix round 5 P2-1: the help overlay was taller than a 720p viewport
+       and its Close button was half-cut — let the card scroll. */
+    max-height: 92vh; overflow-y: auto; }
+  .card h1 { font-size: 34px; letter-spacing: 3px; color: #ffe9b0; margin-bottom: 4px; }
+  .card h2 { font-size: 15px; font-weight: normal; color: #bcd8ff; letter-spacing: 2px; margin-bottom: 16px; }
+  .card p { font-size: 14px; line-height: 1.65; color: #e8ddc2; margin-bottom: 10px; }
+  .card .keys { font-size: 12.5px; color: #9fb6cc; line-height: 1.8; margin-bottom: 18px; }
+  .big-btn { display: inline-block; padding: 13px 42px; font-size: 19px; font-weight: bold; letter-spacing: 2px;
+    font-family: inherit; color: #241a05; background: linear-gradient(180deg, #ffd97a, #e8a91c);
+    border: 2px solid #fff0bd; border-radius: 9px; cursor: pointer; }
+  .big-btn:hover { filter: brightness(1.12); }
+  /* Fix round 6: Start/Help cards are taller than 720p — sticky pins the buttons visible. */
+  #btn-start, #btn-help-close { position: sticky; bottom: 0; z-index: 2; }
+  .stats { font-size: 14px; line-height: 1.9; color: #ffe9b0; margin: 12px 0 18px; }
+  .slot { cursor: pointer; }
+  .slot:hover { border-color: #ffe9b0; }
+  /* Round corner buttons (help / mute / pause): one shared base, then each
+     keeps only its own spot and size. */
+  #help-btn, #mute-btn, #pause-btn { position: absolute; top: 12px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,210,110,0.5); background: rgba(8,16,26,0.72); color: #ffe9b0; font-family: inherit; cursor: pointer; z-index: 6; }
+  #help-btn { right: 12px; font-size: 19px; font-weight: bold; }
+  #mute-btn { right: 54px; font-size: 17px; }
+  #pause-btn { right: 96px; font-size: 15px; }
+  #help-btn:hover, #mute-btn:hover, #pause-btn:hover { background: rgba(255,210,110,0.25); }
+  #fire-hint { position: absolute; top: 130px; left: 50%; transform: translateX(-50%); padding: 10px 14px; text-align: center; background: rgba(60, 20, 5, 0.88); border: 2px solid #ff9a2a; border-radius: 9px; color: #ffe9b0; z-index: 6; display: none; animation: firepulse 1.1s ease-in-out infinite; }
+  @keyframes firepulse { 0%,100% { box-shadow: 0 0 6px rgba(255,154,42,0.5); } 50% { box-shadow: 0 0 18px rgba(255,154,42,0.95); } }
+  #fire-hint .fh-title { font-size: 14px; font-weight: bold; letter-spacing: 1px; color: #ffb03a; margin-bottom: 6px; }
+  #fire-hint .fh-sub { font-size: 12px; color: #f3e9d2; margin-top: 6px; }
+  #fire-hint-btn { display: inline-block; padding: 8px 18px; font-size: 15px; font-weight: bold; font-family: inherit; color: #241a05; background: linear-gradient(180deg, #ffd97a, #e8a91c); border: 2px solid #fff0bd; border-radius: 7px; cursor: pointer; }
+  #fire-hint-btn:hover { filter: brightness(1.12); }
+  #fire-hint-btn:disabled { opacity: 0.45; cursor: default; }
+  #start-overlay .card { width: 640px; }
+  #btn-start { padding: 16px 54px; font-size: 22px; }
+  .char-row { display: flex; gap: 10px; justify-content: center; margin: 4px 0 14px; }
+  .char-btn { flex: 1; max-width: 230px; padding: 10px 8px; background: rgba(255,255,255,0.06); border: 2px solid rgba(255,255,255,0.25); border-radius: 9px; color: #f3e9d2; font-family: inherit; cursor: pointer; }
+  .char-btn:hover { border-color: #ffe9b0; }
+  .char-btn.sel { border-color: #ffd26e; background: rgba(255,210,110,0.18); box-shadow: 0 0 10px rgba(255,210,110,0.5); }
+  .char-btn .cn { display: block; font-size: 17px; font-weight: bold; letter-spacing: 1px; color: #ffe9b0; margin-bottom: 3px; }
+  .char-btn .cd { display: block; font-size: 12px; color: #bcd8ff; line-height: 1.5; }
+  .char-prev { display: block; margin: 0 auto 4px; border-radius: 6px; background: #12324a; }
+  .ctrl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; text-align: left; font-size: 12.5px; color: #d8e4f0; line-height: 1.7; margin: 0 auto 16px; max-width: 520px; }
+  .ctrl-grid b { color: #ffd26e; }
+  .goal-line { font-size: 13.5px; color: #cfe8c0; margin-bottom: 14px; }
+  /* Small viewports (e.g. the 640x360 playtest window): keep the header. */
+  @media (max-width: 900px) {
+    #hud-header { padding: 4px 12px 5px; max-width: 46vw; }
+    #hud-header h1 { font-size: 14px; letter-spacing: 1px; }
+    #objective { display: none; }
+    #hud-tl { min-width: 0; padding: 7px 9px; }
+    #craft-panel { width: 190px; top: 108px; }
+    #minimap { width: 96px; height: 96px; }
+    #craft-panel { max-height: 52vh; overflow-y: auto; }
+  }
+  @media (max-height: 420px) {
+    #start-overlay .card { padding: 12px 20px; }
+    #start-overlay .card h1 { font-size: 22px; }
+    #start-overlay .card > p { display: none; }
+    #start-overlay .card h2 { margin-bottom: 6px; }
+    .char-prev { width: 32px; height: 32px; }
+    .char-btn { padding: 6px 8px; }
+    .char-btn .cd { display: none; }
+    .ctrl-grid { font-size: 11px; line-height: 1.4; margin-bottom: 8px; }
+    .goal-line { margin-bottom: 8px; }
+    #btn-start { padding: 8px 32px; font-size: 16px; }
+    #toast { bottom: 104px; font-size: 13px; }
+  }
+  /* Round 4 P2-1: at 640x360 the toast sat mid-screen (top 226/360). */
+  @media (max-width: 720px) {
+    #toast { top: 64px; bottom: auto; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+  <div id="fx"></div>
+  <div id="hud-tl" class="panel">
+    <span id="day-label">Day 1 &#9728;</span>
+    <div class="bar-row"><span class="bar-ico">&#10084;</span><div class="bar"><div id="hp-fill" style="width:100%"></div></div><span class="bar-pct" id="hp-text">100</span></div>
+    <div class="bar-row"><span class="bar-ico">&#127829;</span><div class="bar"><div id="hg-fill" style="width:100%"></div></div><span class="bar-pct" id="hg-text">100%</span></div>
+  </div>
+  <div id="hud-header" class="panel">
+    <h1>SURVIVAL MODE (OPEN WORLD)</h1>
+    <div id="objective">Survive 5 days &mdash; gather, craft, build, stay warm at night</div>
+  </div>
+  <div id="craft-panel" class="panel">
+    <h2>Craft — Click to craft</h2>
+    <div id="mat-counts"></div>
+    <div id="craft-list"></div>
+  </div>
+  <div id="hotbar-wrap"><div id="hotbar-label">Hotbar Inventory</div><div id="hotbar"></div><button id="btn-eat" title="Eat a coconut (+25 Hunger)">🥥 EAT [F]</button><button id="btn-demolish" title="Demolish one of your buildings (asks first) — or press X">🔨 DEMOLISH [X]</button></div>
+  <div id="minimap-wrap" class="panel"><div class="cap">MAP</div><canvas id="minimap" width="176" height="176"></canvas></div>
+  <div id="warn"></div>
+  <button id="help-btn" title="How to play (controls)">?</button>
+  <button id="mute-btn" title="Mute [M]">&#128266;</button>
+  <button id="pause-btn" title="Pause [P]">&#9208;</button>
+  <div id="fire-hint"><div class="fh-title">NIGHT — YOU'RE FREEZING!</div><button id="fire-hint-btn"></button><div class="fh-sub" id="fh-sub"></div></div>
+  <div id="demolish-confirm" class="overlay hidden">
+    <div class="card" style="width:380px">
+      <h1>DEMOLISH?</h1>
+      <p id="dc-msg">Demolish this building? This cannot be undone.</p>
+      <button class="big-btn" id="dc-yes">Yes, demolish it</button>
+      <button class="big-btn" id="dc-no">No, keep it</button>
+    </div>
+  </div>
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="card" style="width:380px">
+      <h1>PAUSED</h1>
+      <p>Take a break — the island waits. The clock, hunger and cold are frozen while paused.</p>
+      <button class="big-btn" id="btn-pause-resume">&#9654; Resume [P]</button>
+      <button class="big-btn" id="btn-pause-restart">&#8635; Restart</button>
+      <button class="big-btn" id="btn-pause-help">? How to Play</button>
+      <button class="big-btn" id="btn-pause-mute">&#128266; Mute [M]</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+  <div id="place-hint"></div>
+  <div id="vignette"></div>
+  <div id="start-overlay" class="overlay">
+    <div class="card">
+      <h1>THE CASTAWAY SURVIVOR</h1>
+      <h2>SURVIVAL MODE (OPEN WORLD) &mdash; 3D</h2>
+      <p>Shipwrecked on a wild tropical island. Chop palms, mine stone, craft tools,
+      raise a campfire before dark &mdash; and survive <b>5 days</b> until rescue at dawn.</p>
+      <p class="goal-line">OBJECTIVE: Survive 5 days — rescue comes at dawn on Day 6. Nights are cold: light a torch, build a campfire.</p>
+      <h2 style="margin-bottom:8px">CHOOSE YOUR CHARACTER</h2>
+      <div class="char-row">
+        <button class="char-btn sel" id="char-male"><canvas class="char-prev" id="char-prev-male" width="110" height="110"></canvas><span class="cn">MALE</span><span class="cd">Beard + maroon headband<br>Sturdy build</span></button>
+        <button class="char-btn" id="char-female"><canvas class="char-prev" id="char-prev-female" width="110" height="110"></canvas><span class="cn">FEMALE</span><span class="cd">Long hair + maroon headband<br>Slim build</span></button>
+      </div>
+      <div class="ctrl-grid">
+        <span><b>WASD / Arrows</b> &mdash; Move</span>
+        <span><b>Shift</b> &mdash; Run (sprint)</span>
+        <span><b>Left Click / Space</b> &mdash; Swing tool (axe harvests, all fight)</span>
+        <span><b>Weapon rule:</b> Axe [1] harvests wood &amp; stone &mdash; Spear [2] &amp; Torch [3] fight; Torch also lights the night</span>
+        <span><b>1&ndash;6 / Click slot</b> &mdash; Select hotbar</span>
+        <span><b>Right Click</b> &mdash; Next item</span>
+        <span><b>E / Q (hold)</b> &mdash; Rotate camera</span>
+        <span><b>&#129375; EAT [F]</b> &mdash; Eat a coconut (+25 Hunger)</span>
+        <span><b>Click a recipe</b> &mdash; Craft / build</span>
+        <span><b>R</b> &mdash; Rotate fence while placing</span>
+        <span><b>&#128296; DEMOLISH [X]</b> &mdash; Remove one of your buildings (asks first)</span>
+        <span><b>T</b> &mdash; Toggle day / night</span>
+        <span><b>H</b> &mdash; Help (pauses the game)</span>
+        <span><b>P</b> &mdash; Pause menu</span>
+        <span><b>V</b> &mdash; Fire action (torch / campfire)</span>
+        <span><b>Scroll</b> &mdash; Zoom</span>
+        <span><b>Esc</b> &mdash; Cancel / close, one at a time</span>
+        <span><b>M</b> &mdash; Mute / unmute</span>
+      </div>
+      <button class="big-btn" id="btn-start">START SURVIVING</button>
+    </div>
+  </div>
+  <div id="over-overlay" class="overlay hidden">
+    <div class="card">
+      <h1>YOU DID NOT SURVIVE</h1>
+      <h2>The island keeps its secrets&hellip;</h2>
+      <div class="stats" id="over-stats"></div>
+      <button class="big-btn" id="btn-restart">Restart</button>
+    </div>
+  </div>
+  <div id="win-overlay" class="overlay hidden">
+    <div class="card">
+      <h1>RESCUED AT DAWN!</h1>
+      <h2>You survived 5 days on the island</h2>
+      <div class="stats" id="win-stats"></div>
+      <button class="big-btn" id="btn-again">Play Again</button>
+    </div>
+  </div>
+  <div id="fatal-overlay" class="overlay hidden">
+    <div class="card">
+      <h1 id="fatal-title">3D GAME CANNOT START</h1>
+      <p id="fatal-msg"></p>
+      <p class="keys" id="fatal-sub"></p>
+    </div>
+  </div>
+  <div id="help-overlay" class="overlay hidden">
+    <div class="card">
+      <h1>HOW TO PLAY</h1>
+      <h2>THE CASTAWAY SURVIVOR</h2>
+      <p class="goal-line">Survive 5 days on the island — gather wood &amp; stone, craft tools, build a campfire before dark. Rescue comes at dawn on Day 6.</p>
+      <div class="ctrl-grid">
+        <span><b>WASD / Arrows</b> &mdash; Move</span>
+        <span><b>Shift</b> &mdash; Run (sprint)</span>
+        <span><b>Left Click / Space</b> &mdash; Swing tool (axe harvests, all fight)</span>
+        <span><b>Weapon rule:</b> Axe [1] harvests wood &amp; stone &mdash; Spear [2] &amp; Torch [3] fight; Torch also lights the night</span>
+        <span><b>1&ndash;6 / Click slot</b> &mdash; Select hotbar</span>
+        <span><b>Right Click</b> &mdash; Next item</span>
+        <span><b>E / Q (hold)</b> &mdash; Rotate camera</span>
+        <span><b>&#129375; EAT [F]</b> &mdash; Eat a coconut (+25 Hunger)</span>
+        <span><b>Click a recipe</b> &mdash; Craft / build</span>
+        <span><b>R</b> &mdash; Rotate fence while placing</span>
+        <span><b>&#128296; DEMOLISH [X]</b> &mdash; Remove one of your buildings (asks first)</span>
+        <span><b>T</b> &mdash; Toggle day / night</span>
+        <span><b>H</b> &mdash; Help (pauses the game)</span>
+        <span><b>P</b> &mdash; Pause menu</span>
+        <span><b>V</b> &mdash; Fire action (torch / campfire)</span>
+        <span><b>Scroll</b> &mdash; Zoom</span>
+        <span><b>Esc</b> &mdash; Cancel / close, one at a time</span>
+        <span><b>M</b> &mdash; Mute / unmute</span>
+      </div>
+      <p>Night tip: when it's dark, light a <b>Torch [3]</b> for light, then build a <b>Campfire</b> to stay warm. A burnt-out campfire can be relit with 2 Fiber.</p>
+      <p>Stone comes from the <b>grey boulders</b> — smash them with your axe. Hungry? Click the <b>&#129375; EAT</b> button or press <b>F</b> to eat a coconut (+25 Hunger).</p>
+      <p>Click a recipe in the panel on the left to craft it. Tools upgrade to Lv 2; structures are placed with a left-click. Press <b>R</b> while placing to rotate a fence. Stuck inside your own buildings? Press <b>X</b> or the <b>&#128296; DEMOLISH</b> button, click the building, and confirm. Press <b>H</b> to open this help — the game pauses while you read.</p>
+      <p><b>WEAPON RULES:</b> <b>Axe</b> — the only tool that chops wood and smashes stone. <b>Spear</b> &amp; <b>Torch</b> — for fighting only. <b>Torch</b> — also lights the night. Damage (strongest &rarr; weakest): <b>#1 Spear 36</b> (Lv2: 50) &middot; <b>#2 Axe 20</b> &middot; <b>#3 Torch 10</b> (Lv2: 16). The recipe list follows this order.</p>
+      <p><b>DAY &amp; NIGHT:</b> Day lasts 2 minutes (120 seconds) — gather wood &amp; stone, craft and build. Night lasts 2 minutes (120 seconds) — cold drains you and stalkers hunt; stay warm near a campfire. The timer next to Day / Night shows the time left in the phase.</p>
+      <button class="big-btn" id="btn-help-close">Close</button>
+    </div>
+  </div>
+</div>
+<script src="vendor/three.min.js"></script>
+<script>
+'use strict';
+/* THE CASTAWAY SURVIVOR — 3D (Three.js r149, vendored, offline). */
+var HAS_3D = (typeof THREE !== 'undefined');
+
+/* ---------------- 0. Small utilities ---------------- */
+var TAU = Math.PI * 2;
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function dist2(ax, ay, bx, by) { var dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; }
+function angleTo(ax, ay, bx, by) { return Math.atan2(by - ay, bx - ax); }
+function mulberry32(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hash2(x, y, s) {
+  var h = (x * 374761393 + y * 668265263 + s * 1442695041) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (((h ^ (h >>> 16)) >>> 0) % 10000) / 10000;
+}
+function smoothstep(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+function valueNoise(x, y, s) {
+  var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  var a = hash2(xi, yi, s), b = hash2(xi + 1, yi, s), c = hash2(xi, yi + 1, s), d = hash2(xi + 1, yi + 1, s);
+  var u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  return lerp(lerp(a, b, u), lerp(c, d, u), v);
+}
+function fbm(x, y, s) {
+  return valueNoise(x, y, s) * 0.55 + valueNoise(x * 2.1, y * 2.1, s + 7) * 0.3 + valueNoise(x * 4.3, y * 4.3, s + 13) * 0.15;
+}
+function shade(hex, f) {
+  var n = parseInt(hex.slice(1), 16);
+  var r = clamp(Math.round(((n >> 16) & 255) * f), 0, 255);
+  var g = clamp(Math.round(((n >> 8) & 255) * f), 0, 255);
+  var b = clamp(Math.round((n & 255) * f), 0, 255);
+  return 'rgb(' + r + ',' + g + ',' + b + ')';
+}
+
+/* ---------------- 1. Tuning + palette ---------------- */
+var CFG = {
+  worldW: 80, worldH: 80, tile: 64,
+  dayLen: 120, nightLen: 120,
+  walkSpeed: 4.3, sprintSpeed: 6.6, playerRadius: 0.34,
+  hungerDrain: 0.34, hungerDrainSprint: 0.85, starveDps: 2.0,
+  regenHungerAbove: 70, regenRate: 1.1, coldDps: 1.5, coldGrace: 8,
+  coconutFood: 25,
+  axeDamage: 20, axeRange: 2.3, axeRate: 0.45,
+  spearDamage: 36, spearRange: 2.7, spearRate: 0.55,
+  torchDamage: 10, torchRange: 2.1, torchRate: 0.40,
+  palmHits: 3, treeHits: 3, rockHits: 4, bushHits: 1,
+  nodeRespawn: { palm: 60, tree: 60, rock: 90, bush: 45 },
+  campfireWarm: 5.5, shelterWarm: 3.5, campfireBurn: 150, oceanSeg: 48,
+  crabHp: 30, crabDmg: 6, boarHp: 55, boarDmg: 10, stalkerHp: 40, stalkerDmg: 12,
+  spikeHp: 30, spikeDmg: 8,
+  winDay: 6,
+  pal: {
+    deep: '#1d7fa8', shallow: '#37c2d8', sand: '#eed69c', sandDark: '#d9c184',
+    grass: '#5cb83f', grassDark: '#3f8f31', forest: '#359a35', rock: '#8d8d94',
+    rockDark: '#6e6e76', pond: '#46b5d8', desert: '#e0b96e', snow: '#f2f6fa', trunk: '#7a5230', trunkDark: '#5e3d22',
+    leaf: '#34ad4b', leafDark: '#278a3a', leafLight: '#5ed368',
+    palmLeaf: '#34c468', skin: '#d9a066', skinDark: '#b57e4e', shirt: '#efe6d0',
+    shorts: '#4a3b2c', headband: '#7a1f3d', stone: '#9a9aa2', wood: '#8a5a2b',
+    crab: '#d93a2b', boar: '#4b3626', stalker: '#241a33', fire: '#ff9a2a'
+  }
+};
+var RECIPES = [
+  /* Damage ranking (user request 1 Dec 2026): strongest weapon first —. */
+  { id: 'spear', name: 'Wooden Spear', kind: 'tool', cost: { wood: 3, stone: 1 }, icon: 'spear', hint: 'High melee damage' },
+  { id: 'axe', name: 'Stone Axe', kind: 'tool', cost: { wood: 2, stone: 2 }, icon: 'axe', hint: 'Only tool that chops & mines (Lv2: 2x faster)' },
+  { id: 'torch', name: 'Torch', kind: 'tool', cost: { wood: 2, stone: 1 }, icon: 'torch', hint: 'Fights + lights the night' },
+  { id: 'campfire', name: 'Campfire', kind: 'structure', cost: { wood: 4, stone: 2 }, icon: 'campfire', hint: 'Warmth, light, cooking' },
+  { id: 'shelter', name: 'Log Shelter', kind: 'structure', cost: { wood: 8, stone: 4 }, icon: 'shelter', hint: 'Warm hut, heals you' },
+  { id: 'spikes', name: 'Spike Wall', kind: 'structure', cost: { wood: 3 }, icon: 'spikes', hint: 'Blocks and hurts enemies' }
+];
+
+/* ---------------- 2. Procedural audio (Web Audio, no files) ---------------- */
+/* Sounds are recipes: each step is a blip ('t': freq, secs, wave, vol,
+   slide) or a noise burst ('n': secs, cutoff, vol). play() walks a recipe. */
+var AudioSys = {
+  ctx: null, master: null, fireTimer: 0, muted: false,
+  recipes: {
+    chop: [['n', 0.09, 900, 0.3], ['t', 140, 0.08, 'triangle', 0.22, 70]],
+    rockHit: [['n', 0.07, 2400, 0.25], ['t', 320, 0.06, 'square', 0.08, 180]],
+    pickup: [['t', 660, 0.09, 'sine', 0.18], ['t', 990, 0.12, 'sine', 0.15]],
+    craft: [['t', 220, 0.1, 'square', 0.16, 160], ['n', 0.12, 700, 0.22]],
+    swing: [['n', 0.12, 1600, 0.10]],
+    hitFoe: [['n', 0.1, 800, 0.28], ['t', 180, 0.12, 'sawtooth', 0.14, 90]],
+    hurt: [['t', 220, 0.25, 'sawtooth', 0.2, 70]],
+    foeDie: [['t', 300, 0.3, 'square', 0.14, 60], ['n', 0.2, 500, 0.18]],
+    eat: [['t', 520, 0.08, 'sine', 0.18], ['t', 700, 0.1, 'sine', 0.16]],
+    place: [['t', 180, 0.12, 'triangle', 0.22, 120], ['n', 0.1, 500, 0.2]],
+    dusk: [['t', 520, 0.25, 'sine', 0.14, 300], ['t', 330, 0.3, 'sine', 0.1, 200]],
+    dawn: [['t', 330, 0.2, 'sine', 0.14, 520], ['t', 520, 0.25, 'sine', 0.1, 700]]
+  },
+  init: function () {
+    try {
+      var AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return;
+      if (!this.ctx) {
+        var fresh = new AudioCtor(), bus = fresh.createGain();
+        bus.gain.value = 0.32; bus.connect(fresh.destination);
+        this.ctx = fresh; this.master = bus;
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+    } catch (e) {}
+  },
+  tone: function (freq, dur, type, vol, slideTo) {
+    if (!this.ctx || this.muted) return;
+    try {
+      var now = this.ctx.currentTime;
+      var osc = this.ctx.createOscillator(), amp = this.ctx.createGain();
+      osc.type = type || 'sine'; osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
+      amp.gain.setValueAtTime(vol || 0.2, now);
+      amp.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(amp); amp.connect(this.master);
+      osc.start(now); osc.stop(now + dur + 0.02);
+    } catch (e) {}
+  },
+  noise: function (dur, cutoff, vol) {
+    if (!this.ctx || this.muted) return;
+    try {
+      var now = this.ctx.currentTime, len = Math.floor(this.ctx.sampleRate * dur);
+      var buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      var data = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      var src = this.ctx.createBufferSource(); src.buffer = buf;
+      var filt = this.ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = cutoff || 1200;
+      var amp = this.ctx.createGain(); amp.gain.setValueAtTime(vol || 0.25, now);
+      amp.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(filt); filt.connect(amp); amp.connect(this.master); src.start(now);
+    } catch (e) {}
+  },
+  play: function (name) {
+    var steps = this.recipes[name];
+    if (!steps) return;
+    for (var i = 0; i < steps.length; i++) {
+      var st = steps[i];
+      if (st[0] === 't') this.tone(st[1], st[2], st[3], st[4], st[5]);
+      else this.noise(st[1], st[2], st[3]);
+    }
+  },
+  chop: function () { this.play('chop'); },
+  rockHit: function () { this.play('rockHit'); },
+  pickup: function () { this.play('pickup'); },
+  craft: function () { this.play('craft'); },
+  swing: function () { this.play('swing'); },
+  hitFoe: function () { this.play('hitFoe'); },
+  hurt: function () { this.play('hurt'); },
+  foeDie: function () { this.play('foeDie'); },
+  eat: function () { this.play('eat'); },
+  place: function () { this.play('place'); },
+  crackle: function () {
+    if (!this.ctx) return;
+    this.fireTimer -= 1;
+    if (this.fireTimer > 0) return;
+    this.fireTimer = 6 + Math.floor(Math.random() * 14);
+    this.noise(0.05, 3000 + Math.random() * 2000, 0.05 + Math.random() * 0.06);
+  },
+  chirp: function () {
+    if (!this.ctx) return;
+    var base = 2200 + Math.random() * 1400, self = this;
+    this.tone(base, 0.12, 'sine', 0.045, base * 1.4);
+    setTimeout(function () { self.tone(base * 1.2, 0.1, 'sine', 0.04, base * 0.9); }, 140);
+  },
+  toggleMute: function () {
+    this.muted = !this.muted;
+    if (this.master) this.master.gain.value = this.muted ? 0 : 0.32;
+    var btn = null;
+    try { btn = document.getElementById('mute-btn'); } catch (e) { btn = null; }
+    if (btn) { btn.textContent = this.muted ? '🔇' : '🔊'; btn.title = this.muted ? 'Unmute [M]' : 'Mute [M]'; }
+    refreshPauseMute();
+    return this.muted;
+  },
+  dayNight: function (night) {
+    if (!this.ctx || this.muted) return;
+    this.play(night ? 'dusk' : 'dawn');
+  }
+};
+
+/* ---------------- 3. Game state ---------------- */
+var T = { DEEP: 0, SHALLOW: 1, SAND: 2, GRASS: 3, FOREST: 4, ROCK: 5, POND: 6, DESERT: 7, SNOW: 8 };
+var G = {
+  state: 'menu',
+  paused: false,
+  seed: 1337, rng: null,
+  time: 0, cycleT: 10, day: 1, isNight: false, dayPhase: 0,
+  coldTimer: 0,
+  cam: { x: 40, y: 50, zoom: 1.2, angle: Math.PI / 4 },
+  mouse: { sx: 0, sy: 0, wx: 40, wy: 50, down: false },
+  player: null,
+  tiles: null, heights: null,
+  nodes: [], enemies: [], pickups: [], structures: [], parts: [], popups: [],
+  decors: [], pondTiles: null,
+  inv: { wood: 6, stone: 4, fiber: 0, coconut: 2 },
+  toolLevel: { axe: 1, spear: 1, torch: 1 },
+  hotbar: [
+    { kind: 'tool', id: 'axe', name: 'Stone Axe' },
+    { kind: 'tool', id: 'spear', name: 'Wooden Spear' },
+    { kind: 'tool', id: 'torch', name: 'Torch' },
+    { kind: 'res', id: 'wood', name: 'Wood' },
+    { kind: 'res', id: 'stone', name: 'Stone' },
+    { kind: 'res', id: 'coconut', name: 'Coconut' }
+  ],
+  selected: 0,
+  placement: null,
+  swingT: 0, swingDur: 0.35, swingTarget: null,
+  stats: { gathered: 0, crafted: 0, built: 0, kills: 0, eaten: 0 },
+  spawnT: 0, chirpT: 0, shake: 0, hurtFlash: 0, shotGod: 0,
+  pondC: { x: 20, y: 24 },
+  shotMode: null, shotSettled: 0, gender: 'male',
+  viewCx: 640, viewCy: 360, warnText: null, light: null,
+  terrain: null
+};
+function newPlayer(x, y) {
+  return {
+    x: x, y: y, r: CFG.playerRadius, face: -Math.PI / 2, moveFace: -Math.PI / 2,
+    hp: 100, hunger: 100, speed: 0, walkPhase: 0, moving: false, sprinting: false,
+    atkCd: 0, swingT: 0, swingDur: 0.35, jumpZ: 0, jumpV: 0, dead: false
+  };
+}
+
+/* ---------------- 4. World generation (seeded, deterministic) ---------------- */
+function tileAt(x, y) {
+  var xi = Math.floor(x), yi = Math.floor(y);
+  if (xi < 0 || yi < 0 || xi >= CFG.worldW || yi >= CFG.worldH) return T.DEEP;
+  return G.tiles[yi * CFG.worldW + xi];
+}
+function isWalkableTile(x, y) {
+  var t = tileAt(x, y);
+  return t === T.SAND || t === T.GRASS || t === T.FOREST || t === T.DESERT || t === T.SNOW;
+}
+/* Terrain height in world units. */
+var HSCALE = 0.08;
+function tileBaseH(tx, ty) {
+  var t = tileAt(tx, ty);
+  if (t === T.ROCK || t === T.GRASS || t === T.FOREST || t === T.DESERT || t === T.SNOW) return G.heights[ty * CFG.worldW + tx] * HSCALE;
+  if (t === T.SAND) return 0.12;
+  if (t === T.SHALLOW) return -0.25;
+  if (t === T.POND) return 0.05;
+  return -0.6;
+}
+function vertexH(i, j) {
+  var s = 0, n = 0, rock = 0;
+  var pts = [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]];
+  for (var k = 0; k < 4; k++) {
+    var tx = clamp(pts[k][0], 0, CFG.worldW - 1), ty = clamp(pts[k][1], 0, CFG.worldH - 1);
+    s += tileBaseH(tx, ty); n++;
+    if (tileAt(tx, ty) === T.ROCK) rock++;
+  }
+  var h = s / n;
+  var amp = rock >= 2 ? 0.18 : rock >= 1 ? 0.10 : (tileAt(clamp(i, 0, CFG.worldW - 1), clamp(j, 0, CFG.worldH - 1)) === T.SAND ? 0.02 : 0.06);
+  return h + (hash2(i, j, G.seed + 91) - 0.5) * 2 * amp;
+}
+function terrainH(wx, wy) {
+  var i = clamp(Math.floor(wx), 0, CFG.worldW - 1), j = clamp(Math.floor(wy), 0, CFG.worldH - 1);
+  var fx = clamp(wx - i, 0, 1), fy = clamp(wy - j, 0, 1);
+  var h00 = vertexH(i, j), h10 = vertexH(i + 1, j), h01 = vertexH(i, j + 1), h11 = vertexH(i + 1, j + 1);
+  return lerp(lerp(h00, h10, fx), lerp(h01, h11, fx), fy);
+}
+function heightAt(x, y) { return terrainH(x, y); }
+function hexRgb(hex) {
+  var n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function tileColorAt(tx, ty, vh) {
+  var t = tileAt(tx, ty), n = hash2(tx, ty, G.seed), j = 0.9 + n * 0.2, c;
+  if (t === T.ROCK) {
+    /* Fix round 6: snow cap whites out tall rock. */
+    if (vh >= 3.2) { c = hexRgb(CFG.pal.snow); return [c[0] * j / 255, c[1] * j / 255, c[2] * j / 255]; }
+    var warm = hash2(tx, ty, G.seed + 55) > 0.68;
+    c = hexRgb(warm ? '#8f8272' : CFG.pal.rock);
+    var band = vh < 1.1 ? 1.0 : vh < 2.2 ? 0.8 : 0.62;
+    return [c[0] * band * j / 255, c[1] * band * j / 255, c[2] * band * j / 255];
+  }
+  if (t === T.SAND) c = hexRgb(CFG.pal.sand);
+  else if (t === T.GRASS) c = hexRgb(CFG.pal.grass);
+  else if (t === T.FOREST) c = hexRgb(CFG.pal.forest);
+  else if (t === T.POND) c = hexRgb(CFG.pal.pond);
+  else if (t === T.DESERT) c = hexRgb(CFG.pal.desert);
+  else if (t === T.SNOW) c = hexRgb(CFG.pal.snow);
+  else if (t === T.SHALLOW) c = hexRgb(CFG.pal.shallow);
+  else c = hexRgb('#0d3a52');
+  return [c[0] * j / 255, c[1] * j / 255, c[2] * j / 255];
+}
+function buildTerrainData() {
+  var N = CFG.worldW + 1, pos = new Float32Array(N * N * 3), col = new Float32Array(N * N * 3);
+  var idx = new Uint32Array(CFG.worldW * CFG.worldH * 6), q = 0;
+  for (var j = 0; j < N; j++) {
+    for (var i = 0; i < N; i++) {
+      var v = (j * N + i) * 3, h = vertexH(i, j);
+      pos[v] = i; pos[v + 1] = h; pos[v + 2] = j;
+      /* Vertex colour = average of the 4 adjacent tile colours, so cliff
+         strata bands (from height) and grass/sand variation blend. */
+      var r = 0, g = 0, b = 0, nn = 0;
+      var pts = [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]];
+      for (var k = 0; k < 4; k++) {
+        var tx = clamp(pts[k][0], 0, CFG.worldW - 1), ty = clamp(pts[k][1], 0, CFG.worldH - 1);
+        var cc = tileColorAt(tx, ty, h);
+        r += cc[0]; g += cc[1]; b += cc[2]; nn++;
+      }
+      col[v] = r / nn; col[v + 1] = g / nn; col[v + 2] = b / nn;
+    }
+  }
+  for (var y = 0; y < CFG.worldH; y++) {
+    for (var x = 0; x < CFG.worldW; x++) {
+      var a = y * N + x, b2 = a + 1, c2 = a + N, d = a + N + 1;
+      idx[q++] = a; idx[q++] = c2; idx[q++] = b2; idx[q++] = b2; idx[q++] = c2; idx[q++] = d;
+    }
+  }
+  G.terrain = { pos: pos, col: col, idx: idx, n: N };
+}
+/* Micro-fix 4b (1 Dec 2026): enemy/structure/pickup meshes are created. */
+function removeObjMesh(o) {
+  if (o && o.mesh) {
+    if (worldGroup) worldGroup.remove(o.mesh);
+    o.mesh = null;
+  }
+}
+function clearEnemies() {
+  for (var i = 0; i < G.enemies.length; i++) removeObjMesh(G.enemies[i]);
+  G.enemies = [];
+}
+function clearStructures() {
+  for (var i = 0; i < G.structures.length; i++) removeObjMesh(G.structures[i]);
+  G.structures = [];
+}
+function clearPickups() {
+  for (var i = 0; i < G.pickups.length; i++) removeObjMesh(G.pickups[i]);
+  G.pickups = [];
+}
+function genWorld(seed) {
+  G.seed = seed; G.rng = mulberry32(seed);
+  var W = CFG.worldW, H = CFG.worldH, cx = W / 2 - 0.5, cy = H / 2 - 0.5;
+  G.tiles = new Uint8Array(W * H);
+  G.heights = new Float32Array(W * H);
+  G.pondC = { x: 25 + G.rng() * 4, y: 44 + G.rng() * 4 };
+  /* Fix round 6 (user, 1 Dec 2026): the pond is a real LAKE now (radius. */
+  var stream = [];
+  var sx = G.pondC.x, sy = G.pondC.y;
+  for (var i = 0; i < 34; i++) { stream.push([Math.round(sx), Math.round(sy)]); sx += (G.rng() - 0.5) * 1.4 - 0.1; sy += 0.85 + G.rng() * 0.35; }
+  function nearStream(x, y) {
+    for (var i = 0; i < stream.length; i++) {
+      var dx = x - stream[i][0], dy = y - stream[i][1];
+      if (dx * dx + dy * dy < 3.0) return true;
+    }
+    return false;
+  }
+  for (var y = 0; y < H; y++) {
+    for (var x = 0; x < W; x++) {
+      var dx = (x + 0.5 - cx) / (W / 2), dy = (y + 0.5 - cy) / (H / 2);
+      var d = Math.sqrt(dx * dx + dy * dy);
+      var n1 = fbm(x * 0.14, y * 0.14, seed);
+      var base = 1 - smoothstep(0.48, 1.02, d);
+      var elev = base * 0.8 + (n1 - 0.5) * 0.45;
+      var rockN = fbm(x * 0.11 + 9, y * 0.11 + 9, seed + 77);
+      var pdx = x + 0.5 - G.pondC.x, pdy = y + 0.5 - G.pondC.y;
+      var pd = Math.sqrt(pdx * pdx + pdy * pdy);
+      var t, h = 0;
+      /* The river only paints land: without the elev guard its last
+         points would stamp POND tiles into the open ocean. */
+      var nearR = nearStream(x, y) && elev >= 0.15;
+      if (pd < 4.5 || nearR) { t = T.POND; h = 0; }
+      else if (elev < 0.02) { t = T.DEEP; }
+      else if (elev < 0.15) { t = T.SHALLOW; }
+      else if (elev < 0.28) { t = T.SAND; }
+      else if (rockN > 0.70 && elev > 0.46) { t = T.ROCK; h = 26 + fbm(x * 0.3, y * 0.3, seed + 5) * 16; }
+      else if (fbm(x * 0.35, y * 0.35, seed + 31) > 0.60) { t = T.FOREST; h = (elev - 0.28) * 12; }
+      else { t = T.GRASS; h = (elev - 0.28) * 12; }
+      /* Fix round 6 (user, 1 Dec 2026): BIOMES on the bigger island. */
+      var mdx = x + 0.5 - 16, mdy = y + 0.5 - 16;
+      var md = Math.sqrt(mdx * mdx + mdy * mdy) + (fbm(x * 0.2, y * 0.2, seed + 41) - 0.5) * 4;
+      if (md < 11 && t !== T.POND) { t = T.ROCK; h = 48 + fbm(x * 0.3, y * 0.3, seed + 5) * 20; }
+      else if (md < 15 && (t === T.GRASS || t === T.FOREST)) { t = T.SNOW; h = (elev - 0.28) * 12 + 4; }
+      var ddx = (x + 0.5 - 62) / 13, ddy = (y + 0.5 - 62) / 10;
+      var dd = ddx * ddx + ddy * ddy + (fbm(x * 0.25, y * 0.25, seed + 63) - 0.5) * 0.5;
+      if (dd < 1 && (t === T.GRASS || t === T.FOREST)) { t = T.DESERT; h = (elev - 0.28) * 12; }
+      G.tiles[y * W + x] = t;
+      G.heights[y * W + x] = h;
+    }
+  }
+  var spawn = { x: 40, y: 50 };
+  for (var yy = 46; yy <= 54; yy++) for (var xx = 36; xx <= 44; xx++) {
+    if (G.tiles[yy * W + xx] === T.ROCK) { G.tiles[yy * W + xx] = T.GRASS; G.heights[yy * W + xx] = 2; }
+  }
+  G.player = newPlayer(spawn.x, spawn.y);
+  scatterNodes();
+  clearEnemies(); clearPickups(); clearStructures(); G.parts = []; G.popups = []; G.decors = [];
+  G.pondTiles = [];
+  for (var py = 0; py < CFG.worldH; py++) for (var px = 0; px < CFG.worldW; px++) {
+    if (G.tiles[py * CFG.worldW + px] === T.POND) G.pondTiles.push([px, py]);
+  }
+  /* Shoreline foam tiles (critic round-2 P2-2). */
+  G.shoreTiles = [];
+  for (var sy2 = 0; sy2 < CFG.worldH; sy2++) for (var sx2 = 0; sx2 < CFG.worldW; sx2++) {
+    if (G.tiles[sy2 * CFG.worldW + sx2] !== T.SHALLOW) continue;
+    if ((sx2 > 0 && G.tiles[sy2 * CFG.worldW + sx2 - 1] === T.SAND) ||
+        (sx2 < CFG.worldW - 1 && G.tiles[sy2 * CFG.worldW + sx2 + 1] === T.SAND) ||
+        (sy2 > 0 && G.tiles[(sy2 - 1) * CFG.worldW + sx2] === T.SAND) ||
+        (sy2 < CFG.worldH - 1 && G.tiles[(sy2 + 1) * CFG.worldW + sx2] === T.SAND)) {
+      G.shoreTiles.push([sx2, sy2]);
+    }
+  }
+  var wt = null, wd = 1e9, ct = null, cd = 1e9;
+  for (var dy = 0; dy < CFG.worldH; dy++) for (var dx = 0; dx < CFG.worldW; dx++) {
+    var dtt = G.tiles[dy * CFG.worldW + dx];
+    if (dtt === T.SAND) { var ddW = dist2(dx, dy, 55, 68); if (ddW < wd) { wd = ddW; wt = [dx, dy]; } }
+    if (dtt === T.GRASS && dy > 0 && G.tiles[(dy - 1) * CFG.worldW + dx] === T.ROCK && G.heights[(dy - 1) * CFG.worldW + dx] >= 20) {
+      var ddC = dist2(dx, dy, 24, 24); if (ddC < cd) { cd = ddC; ct = [dx, dy]; }
+    }
+  }
+  if (wt) G.decors.push({ kind: 'wreck', x: wt[0] + 0.5, y: wt[1] + 0.5 });
+  if (ct) G.decors.push({ kind: 'cave', x: ct[0] + 0.5, y: ct[1] + 0.5, h: G.heights[(ct[1] - 1) * CFG.worldW + ct[0]] });
+  G.inv = { wood: 6, stone: 4, fiber: 0, coconut: 2 };
+  G.toolLevel = { axe: 1, spear: 1, torch: 1 };
+  G.selected = 0; G.placement = null;
+  G.day = 1; G.cycleT = 10; G.isNight = false; G.time = 0; G.coldTimer = 0; G.shotGod = 0;
+  G.stats = { gathered: 0, crafted: 0, built: 0, kills: 0, eaten: 0 };
+  buildTerrainData();
+}
+function scatterNodes() {
+  var rng = G.rng;
+  G.nodes = [];
+  function farFromSpawn(x, y, r) { return dist2(x, y, 40, 50) > r * r; }
+  function tryPlace(kind, count, okTile, minR) {
+    var placed = 0, guard = 0;
+    while (placed < count && guard++ < 900) {
+      var x = 2 + rng() * (CFG.worldW - 4), y = 2 + rng() * (CFG.worldH - 4);
+      if (!okTile(tileAt(x, y))) continue;
+      if (!farFromSpawn(x, y, minR)) continue;
+      var ok = true;
+      for (var i = 0; i < G.nodes.length; i++) {
+        if (dist2(x, y, G.nodes[i].x, G.nodes[i].y) < 2.4) { ok = false; break; }
+      }
+      if (!ok) continue;
+      var hp = kind === 'palm' ? CFG.palmHits : kind === 'tree' ? CFG.treeHits : kind === 'rock' ? CFG.rockHits : CFG.bushHits;
+      G.nodes.push({ kind: kind, x: x, y: y, hp: hp, maxHp: hp, alive: true, respawn: 0,
+        size: 0.85 + rng() * 0.4, sway: rng() * TAU, shade: 0.9 + rng() * 0.2, mesh: null, stump: null });
+      placed++;
+    }
+  }
+  var beach = function (t) { return t === T.SAND || t === T.GRASS; };
+  var land = function (t) { return t === T.GRASS || t === T.FOREST; };
+  /* Fix round 6: rocks also spawn on desert; bushes (fiber) grow on
+     desert and snow too — a beginner must find fiber in every biome. */
+  var rocky = function (t) { return t === T.GRASS || t === T.FOREST || t === T.DESERT; };
+  var shrub = function (t) { return t === T.GRASS || t === T.FOREST || t === T.DESERT || t === T.SNOW; };
+  tryPlace('palm', 70, beach, 2.5);
+  tryPlace('tree', 90, land, 2.5);
+  tryPlace('rock', 40, rocky, 3);
+  tryPlace('bush', 48, shrub, 2.5);
+}
+function spawnPickup(kind, x, y) {
+  var a = G.rng() * TAU, d = 0.3 + G.rng() * 0.5;
+  G.pickups.push({ kind: kind, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d,
+    vx: Math.cos(a) * 1.2, vy: Math.sin(a) * 1.2, t: 0, life: 0, mesh: null });
+}
+function burst(x, y, z, color, n, speed, up) {
+  for (var i = 0; i < n; i++) {
+    var a = G.rng() * TAU, s = (0.4 + G.rng() * 0.6) * (speed || 2.2);
+    G.parts.push({ x: x, y: y, z: z || 10, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+      vz: (up || 3) * (0.5 + G.rng()), life: 0, max: 0.5 + G.rng() * 0.4,
+      color: color, size: 1.5 + G.rng() * 2.5, grav: 9 });
+  }
+  if (G.parts.length > 240) G.parts.splice(0, G.parts.length - 240);
+}
+function addPopup(x, y, text, color) {
+  /* Fix round 5 P2-5: identical popups on rapid placement stacked on
+     top of each other — skip while the same text is still showing. */
+  for (var i = 0; i < G.popups.length; i++) if (G.popups[i].text === text && G.popups[i].life < 0.6) return;
+  G.popups.push({ x: x, y: y, text: text, life: 0, color: color || '#ffe9b0', el: null });
+  if (G.popups.length > 24) G.popups.shift();
+}
+
+/* ---------------- 5. Camera + projection ---------------- */
+var renderer = null, scene = null, camera = null, sunLight = null, hemiLight = null;
+var terrainMesh = null, oceanMesh = null, oceanGeo = null, oceanBase = null, pondMesh = null, foamMesh = null, worldGroup = null;
+var starPoints = null, partPoints = null, partPos = null, partCol = null;
+var fireLights = [], ghostMesh = null, ghostRing = null, playerMesh = null, playerParts = null;
+var raycaster = null, projV = null;
+function camDist() { return 24 / G.cam.zoom; }
+function updateCamera() {
+  if (!HAS_3D || !camera) return;
+  var d = camDist(), el = 0.72, az = G.cam.angle;
+  var hx = Math.cos(az) * d * Math.cos(el), hz = Math.sin(az) * d * Math.cos(el), hy = d * Math.sin(el);
+  var tx = G.cam.x, ty = G.cam.y;
+  camera.position.set(tx + hx, terrainH(tx, ty) + hy, ty + hz);
+  camera.lookAt(tx, terrainH(tx, ty) + 0.9, ty);
+}
+function project(wx, wy, wz) {
+  if (HAS_3D && camera && projV) {
+    projV.set(wx, wz || 0, wy).project(camera);
+    return { x: (projV.x * 0.5 + 0.5) * window.innerWidth, y: (-projV.y * 0.5 + 0.5) * window.innerHeight, behind: projV.z > 1 };
+  }
+  return { x: G.viewCx, y: G.viewCy, behind: false };
+}
+function screenToWorld(sx, sy) {
+  if (HAS_3D && camera && raycaster && terrainMesh) {
+    var nx = (sx / window.innerWidth) * 2 - 1, ny = -(sy / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera({ x: nx, y: ny }, camera);
+    var hit = raycaster.intersectObject(terrainMesh, false);
+    if (hit.length) return { x: hit[0].point.x, y: hit[0].point.z };
+    var t = -raycaster.ray.origin.y / raycaster.ray.direction.y;
+    if (t > 0) {
+      var p = raycaster.ray.origin.clone().add(raycaster.ray.direction.clone().multiplyScalar(t));
+      return { x: p.x, y: p.z };
+    }
+  }
+  return { x: G.cam.x, y: G.cam.y };
+}
+
+/* ---------------- 6. Procedural textures + 3D mesh builders ---------------- */
+var MATS = {};
+function mat(color, rough, extra) {
+  var key = color + '|' + (rough === undefined ? 0.9 : rough) + '|' + (extra || '');
+  if (MATS[key]) return MATS[key];
+  var o = { color: color, roughness: rough === undefined ? 0.9 : rough, metalness: 0, flatShading: true };
+  if (extra === 'emissive') { o.emissive = color; o.emissiveIntensity = 0.9; }
+  if (extra === 'double') o.side = THREE.DoubleSide;
+  var m = new THREE.MeshStandardMaterial(o);
+  MATS[key] = m;
+  return m;
+}
+function M(geo, material, x, y, z, shadow) {
+  var m = new THREE.Mesh(geo, material);
+  m.position.set(x || 0, y || 0, z || 0);
+  if (shadow !== false) { m.castShadow = true; m.receiveShadow = true; }
+  return m;
+}
+function noiseTex(size, base, spots, alpha) {
+  var cv = document.createElement('canvas'); cv.width = cv.height = size;
+  var c = cv.getContext('2d');
+  c.fillStyle = base; c.fillRect(0, 0, size, size);
+  var r = mulberry32(4242);
+  for (var i = 0; i < size * size / 14; i++) {
+    var s = spots[Math.floor(r() * spots.length)];
+    c.fillStyle = s;
+    c.globalAlpha = (alpha || 0.5) * (0.4 + r() * 0.6);
+    var w = 1 + r() * 3;
+    c.fillRect(r() * size, r() * size, w, w);
+  }
+  c.globalAlpha = 1;
+  var tx = new THREE.CanvasTexture(cv);
+  tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+  return tx;
+}
+/* Foam texture (critic round-2 P2-2): big soft white blobs on a. */
+function foamTex(size) {
+  var cv = document.createElement('canvas'); cv.width = cv.height = size;
+  var c = cv.getContext('2d');
+  c.clearRect(0, 0, size, size);
+  var r = mulberry32(777);
+  for (var i = 0; i < 55; i++) {
+    var x = r() * size, y = r() * size, rad = 8 + r() * 14;
+    var g = c.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.6, 'rgba(255,255,255,0.75)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g;
+    c.beginPath(); c.arc(x, y, rad, 0, TAU); c.fill();
+  }
+  var tx = new THREE.CanvasTexture(cv);
+  tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+  return tx;
+}
+var TEX = {};
+function initTextures() {
+  if (!HAS_3D || TEX.detail) return;
+  TEX.detail = noiseTex(256, '#f2f2f2', ['#dcdcdc', '#ffffff', '#e8e8e8', '#cfcfcf'], 0.55);
+  TEX.detail.repeat.set(22, 22);
+  TEX.leaf = noiseTex(128, '#3fae4e', ['#2c8a38', '#5ed368', '#278a3a', '#7be38a'], 0.6);
+  TEX.bark = noiseTex(128, '#7a5230', ['#5e3d22', '#8a6538', '#4a2f18'], 0.6);
+  TEX.sand = noiseTex(128, '#eed69c', ['#d9c184', '#f7e6b8', '#cbb27a'], 0.6);
+  TEX.rock = noiseTex(128, '#8d8d94', ['#6e6e76', '#a9a9b0', '#5d5d64'], 0.6);
+  TEX.water = noiseTex(128, '#37c2d8', ['#1f8fc4', '#5fd4e8', '#7fe0ee', '#eafcff'], 0.55);
+  TEX.water.repeat.set(6, 6);
+  TEX.foam = foamTex(128);
+}
+/* Node builders are data-driven now: a part is one compact spec
+   [shape, geometry args, colour, roughness, position, rotation, scale],
+   makePart() turns a spec into a mesh, and assembleNode() groups the
+   parts, hides the stump, and scales the whole thing. The shapes and
+   sizes are unchanged — only how they are written down. */
+function makePart(sp) {
+  var geo;
+  if (sp[0] === 'cyl') geo = new THREE.CylinderGeometry(sp[1][0], sp[1][1], sp[1][2], sp[1][3]);
+  else if (sp[0] === 'cone') geo = new THREE.ConeGeometry(sp[1][0], sp[1][1], sp[1][2]);
+  else if (sp[0] === 'sph') geo = new THREE.SphereGeometry(sp[1][0], sp[1][1], sp[1][2]);
+  else if (sp[0] === 'ico') geo = new THREE.IcosahedronGeometry(sp[1][0], sp[1][1]);
+  else geo = new THREE.DodecahedronGeometry(sp[1][0], sp[1][1]);
+  var m = M(geo, mat(sp[2], sp[3]), sp[4][0], sp[4][1], sp[4][2]);
+  if (sp[5]) m.rotation.set(sp[5][0], sp[5][1], sp[5][2]);
+  if (sp[6]) m.scale.set(sp[6][0], sp[6][1], sp[6][2]);
+  return m;
+}
+function assembleNode(kind, s, tone, parts, stump) {
+  var grp = new THREE.Group();
+  for (var i = 0; i < parts.length; i++) grp.add(makePart(parts[i]));
+  var stub = makePart(stump);
+  stub.visible = false;
+  grp.add(stub);
+  grp.scale.setScalar(s * tone);
+  grp.userData = { stump: stub, kind: kind };
+  return grp;
+}
+function buildPalm(s, tone) {
+  var parts = [['cyl', [0.09, 0.14, 1.7, 5], '#7a5230', 1, [0, 0.85, 0], [0, 0, 0.06]]];
+  for (var i = 0; i < 7; i++) {
+    var a = (i / 7) * TAU;
+    parts.push(['cone', [0.13, 1.25, 4], '#2fae5e', 0.9, [Math.cos(a) * 0.55, 1.78, Math.sin(a) * 0.55], [Math.sin(a) * 1.9, 0, -Math.cos(a) * 1.9], [1, 1, 0.32]]);
+  }
+  parts.push(['sph', [0.09, 6, 5], '#6b4a22', 1, [0.14, 1.62, 0.1]]);
+  parts.push(['sph', [0.09, 6, 5], '#6b4a22', 1, [-0.12, 1.6, 0.12]]);
+  var grp = assembleNode('palm', s, tone, parts, ['cyl', [0.16, 0.18, 0.22, 6], '#8a5a2b', 1, [0, 0.11, 0]]);
+  grp.userData.top = grp;
+  return grp;
+}
+function buildTree(s, tone) {
+  var blobs = [[0, 1.45, 0.62, '#34ad4b'], [-0.42, 1.15, 0.45, '#278a3a'], [0.42, 1.15, 0.45, '#278a3a'], [0, 1.85, 0.45, '#5ed368'], [-0.22, 1.6, 0.34, '#34ad4b'], [0.22, 1.6, 0.34, '#34ad4b']];
+  var parts = [['cyl', [0.09, 0.13, 1.0, 5], '#7a5230', 1, [0, 0.5, 0]]];
+  for (var i = 0; i < blobs.length; i++) parts.push(['ico', [blobs[i][2], 0], blobs[i][3], 1, [blobs[i][0], blobs[i][1], 0]]);
+  return assembleNode('tree', s, tone, parts, ['cyl', [0.14, 0.16, 0.2, 6], '#8a5a2b', 1, [0, 0.1, 0]]);
+}
+function buildRockNode(s, tone) {
+  var parts = [['dod', [0.55, 0], '#8d8d94', 1, [0, 0.32, 0], [0, tone * 2, 0], [1, 0.72, 0.9]]];
+  return assembleNode('rock', s, tone, parts, ['cyl', [0.3, 0.34, 0.12, 6], '#6e6e76', 1, [0, 0.06, 0]]);
+}
+function buildBush(s, tone) {
+  var blobs = [[-0.28, 0.2, 0.2, '#34ad4b'], [0, 0.28, 0.26, '#5ed368'], [0.28, 0.2, 0.2, '#278a3a'], [-0.13, 0.12, 0.2, '#34ad4b'], [0.15, 0.12, 0.18, '#5ed368']];
+  var parts = [];
+  for (var i = 0; i < blobs.length; i++) parts.push(['ico', [blobs[i][2], 0], blobs[i][3], 1, [blobs[i][0], blobs[i][1], 0]]);
+  parts.push(['sph', [0.045, 6, 5], '#c94f6d', 0.7, [-0.16, 0.3, 0.16]]);
+  parts.push(['sph', [0.045, 6, 5], '#c94f6d', 0.7, [0.2, 0.24, 0.14]]);
+  return assembleNode('bush', s, tone, parts, ['cyl', [0.2, 0.24, 0.1, 6], '#278a3a', 1, [0, 0.05, 0]]);
+}
+function buildPickupMesh(kind) {
+  var grp = new THREE.Group();
+  if (kind === 'wood') {
+    grp.add(makePart(['cyl', [0.11, 0.11, 0.5, 7], '#8a5a2b', 1, [0, 0.11, 0], [0, 0, Math.PI / 2]]));
+  } else if (kind === 'stone') {
+    grp.add(makePart(['dod', [0.16, 0], '#9a9aa2', 1, [0, 0.12, 0]]));
+  } else if (kind === 'coconut') {
+    grp.add(makePart(['sph', [0.16, 8, 6], '#6b4423', 1, [0, 0.16, 0]]));
+  } else {
+    for (var i = -1; i <= 1; i++) grp.add(makePart(['cone', [0.05, 0.4, 4], '#7fb53a', 1, [i * 0.09, 0.2, 0], [0, 0, i * 0.35]]));
+  }
+  return grp;
+}
+function toolMesh(kind) {
+  var g = new THREE.Group();
+  if (kind === 'axe') {
+    /* Stone Axe: handle + stone wedge head + rope lashing. */
+    g.add(M(new THREE.CylinderGeometry(0.035, 0.045, 0.72, 6), mat('#6b4423', 1), 0, 0, 0));
+    var head = M(new THREE.BoxGeometry(0.13, 0.22, 0.06), mat('#9a9aa2', 0.6), 0.03, 0.34, 0);
+    head.rotation.z = -0.12;
+    g.add(head);
+    var edge = M(new THREE.BoxGeometry(0.02, 0.2, 0.065), mat('#c9c9cf', 0.6), 0.1, 0.34, 0);
+    edge.rotation.z = -0.12;
+    g.add(edge);
+    g.add(M(new THREE.CylinderGeometry(0.048, 0.048, 0.035, 6), mat('#c9a86a', 1), 0, 0.21, 0));
+    g.add(M(new THREE.CylinderGeometry(0.048, 0.048, 0.035, 6), mat('#c9a86a', 1), 0, 0.26, 0));
+  } else if (kind === 'spear') {
+    /* Wooden Spear: long shaft + flat leaf-shaped steel point, rope-bound
+       where the point meets the shaft. Clearly longer than the axe. */
+    g.add(M(new THREE.CylinderGeometry(0.028, 0.034, 1.5, 6), mat('#7a5230', 1), 0, 0, 0));
+    var tip = M(new THREE.ConeGeometry(0.06, 0.32, 6), mat('#c8ccd4', 0.4), 0, 0.88, 0);
+    tip.scale.z = 0.45;
+    g.add(tip);
+    g.add(M(new THREE.CylinderGeometry(0.04, 0.04, 0.05, 6), mat('#c9a86a', 1), 0, 0.72, 0));
+  } else {
+    /* Torch: stick + cloth wrap + two-tone flame (matches the sheet). */
+    g.add(M(new THREE.CylinderGeometry(0.035, 0.042, 0.55, 6), mat('#6b4423', 1), 0, 0, 0));
+    g.add(M(new THREE.CylinderGeometry(0.058, 0.05, 0.13, 6), mat('#c9a86a', 1), 0, 0.24, 0));
+    var fl = M(new THREE.ConeGeometry(0.085, 0.32, 6), mat('#ff9a2a', 0.6, 'emissive'), 0, 0.44, 0);
+    g.add(fl);
+    g.add(M(new THREE.ConeGeometry(0.05, 0.2, 6), mat('#ffd94d', 0.6, 'emissive'), 0, 0.4, 0));
+    g.userData.flame = fl;
+  }
+  return g;
+}
+/* Character look per gender — pure data, so the Node harness can verify
+   the male/female difference without WebGL. */
+function characterSpec(gender) {
+  if (gender === 'female') return {
+    beard: false, hair: 'long', torsoW: 0.40, legR: 0.06, armR: 0.05, armX: 0.24,
+    shortsW: 0.38, shirt: '#f2e3d5', hairColor: '#2a1c10', hairW: 0.42, hairLen: 0.75
+  };
+  return {
+    beard: true, hair: 'short', torsoW: 0.48, legR: 0.07, armR: 0.055, armX: 0.30,
+    shortsW: 0.42, shirt: CFG.pal.shirt, hairColor: '#2a1c10', hairW: 0, hairLen: 0
+  };
+}
+/* 2D front portrait of the survivor, drawn into the small canvas inside. */
+function drawCharPreview(cv, gender) {
+  var spec = characterSpec(gender);
+  if (!cv || typeof cv.getContext !== 'function') return spec;
+  var c = cv.getContext('2d');
+  if (!c) return spec;
+  var W = cv.width || 72, H = cv.height || 72;
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = '#12324a'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#1d4a68'; c.beginPath(); c.arc(W / 2, H * 0.62, 30, 0, TAU); c.fill();
+  /* shoulders / shirt */
+  c.fillStyle = spec.shirt;
+  c.beginPath(); c.moveTo(W / 2 - 26, H); c.lineTo(W / 2 - 20, H * 0.66); c.lineTo(W / 2 + 20, H * 0.66); c.lineTo(W / 2 + 26, H); c.closePath(); c.fill();
+  /* long hair down both sides (female) */
+  if (spec.hair === 'long') {
+    c.fillStyle = spec.hairColor;
+    c.fillRect(W / 2 - 19, H * 0.2, 7, 34);
+    c.fillRect(W / 2 + 12, H * 0.2, 7, 34);
+  }
+  /* head */
+  c.fillStyle = CFG.pal.skin;
+  c.beginPath(); c.arc(W / 2, H * 0.38, 17, 0, TAU); c.fill();
+  /* hair cap */
+  c.fillStyle = spec.hairColor;
+  c.beginPath(); c.arc(W / 2, H * 0.36, 17.5, Math.PI, 0); c.fill();
+  if (spec.hair === 'long') { c.fillRect(W / 2 - 17.5, H * 0.3, 35, 8); }
+  /* headband + knot */
+  c.fillStyle = CFG.pal.headband;
+  c.fillRect(W / 2 - 17, H * 0.30, 34, 5);
+  c.fillRect(W / 2 + 14, H * 0.30, 6, 4);
+  /* eyes */
+  c.fillStyle = '#1a1210';
+  c.beginPath(); c.arc(W / 2 - 6, H * 0.40, 1.8, 0, TAU); c.fill();
+  c.beginPath(); c.arc(W / 2 + 6, H * 0.40, 1.8, 0, TAU); c.fill();
+  /* beard (male) */
+  if (spec.beard) {
+    c.fillStyle = '#3a2415';
+    c.beginPath(); c.arc(W / 2, H * 0.47, 10, 0, Math.PI); c.fill();
+  }
+  return spec;
+}
+function buildCharacter(gender) {
+  var spec = characterSpec(gender || G.gender || 'male');
+  var g = new THREE.Group();
+  var skin = mat(CFG.pal.skin, 0.8), skinD = mat(CFG.pal.skinDark, 0.8);
+  var shirtM = mat(spec.shirt, 0.95), shortsM = mat(CFG.pal.shorts, 0.95);
+  var legL = new THREE.Group(); legL.position.set(-0.11, 0.78, 0);
+  legL.add(M(new THREE.CylinderGeometry(spec.legR, 0.055, 0.72, 6), skin, 0, -0.36, 0));
+  legL.add(M(new THREE.BoxGeometry(0.15, 0.1, 0.19), skin, 0, -0.74, 0.03));
+  var legR = new THREE.Group(); legR.position.set(0.11, 0.78, 0);
+  legR.add(M(new THREE.CylinderGeometry(spec.legR, 0.055, 0.72, 6), skin, 0, -0.36, 0));
+  legR.add(M(new THREE.BoxGeometry(0.15, 0.1, 0.19), skin, 0, -0.74, 0.03));
+  var shorts = M(new THREE.BoxGeometry(spec.shortsW, 0.26, 0.26), shortsM, 0, 0.88, 0);
+  var torso = M(new THREE.BoxGeometry(spec.torsoW, 0.55, 0.28), shirtM, 0, 1.28, 0);
+  var dirt = M(new THREE.BoxGeometry(0.1, 0.12, 0.02), mat('#8a7a5e', 1), -0.1, 1.2, 0.15, false);
+  var hem = M(new THREE.ConeGeometry(0.05, 0.12, 4), shirtM, 0.12, 0.98, 0.1, false);
+  hem.rotation.x = Math.PI;
+  var headG = new THREE.Group(); headG.position.set(0, 1.78, 0);
+  headG.add(M(new THREE.SphereGeometry(0.21, 12, 10), skin, 0, 0, 0));
+  var hair = M(new THREE.SphereGeometry(0.215, 12, 8, 0, TAU, 0, Math.PI * 0.55), mat(spec.hairColor, 1), 0, 0.02, -0.02);
+  headG.add(hair);
+  if (spec.hair === 'long') {
+    /* Long hair down the back + two front strands — clearly female at a. */
+    var backHair = M(new THREE.BoxGeometry(spec.hairW || 0.34, spec.hairLen || 0.55, 0.1), mat(spec.hairColor, 1), 0, -0.28, -0.18, false);
+    headG.add(backHair);
+    var st1 = M(new THREE.BoxGeometry(0.09, 0.45, 0.06), mat(spec.hairColor, 1), -0.17, -0.16, 0.1, false);
+    var st2 = M(new THREE.BoxGeometry(0.09, 0.45, 0.06), mat(spec.hairColor, 1), 0.17, -0.16, 0.1, false);
+    headG.add(st1); headG.add(st2);
+  }
+  var band = M(new THREE.CylinderGeometry(0.215, 0.215, 0.07, 12, 1, true), mat(CFG.pal.headband, 0.9, 'double'), 0, 0.06, 0);
+  headG.add(band);
+  var knot = M(new THREE.BoxGeometry(0.08, 0.06, 0.05), mat(CFG.pal.headband, 0.9), 0, 0.05, -0.22, false);
+  headG.add(knot);
+  var tail1 = M(new THREE.BoxGeometry(0.05, 0.22, 0.02), mat(CFG.pal.headband, 0.9), -0.06, -0.08, -0.23, false);
+  tail1.rotation.x = 0.25;
+  var tail2 = M(new THREE.BoxGeometry(0.05, 0.18, 0.02), mat(CFG.pal.headband, 0.9), 0.05, -0.06, -0.23, false);
+  tail2.rotation.x = 0.35;
+  headG.add(tail1); headG.add(tail2);
+  if (spec.beard) {
+    var beard = M(new THREE.SphereGeometry(0.13, 8, 6), mat('#3a2415', 1), 0, -0.13, 0.1);
+    beard.scale.set(1, 0.75, 0.7);
+    headG.add(beard);
+  }
+  headG.add(M(new THREE.SphereGeometry(0.02, 6, 5), mat('#1a1210', 0.6, 'emissive'), 0.08, 0.02, 0.19, false));
+  var armL = new THREE.Group(); armL.position.set(-spec.armX, 1.5, 0);
+  armL.add(M(new THREE.CylinderGeometry(spec.armR, 0.05, 0.55, 6), skin, 0, -0.26, 0));
+  var armR = new THREE.Group(); armR.position.set(spec.armX, 1.5, 0);
+  armR.add(M(new THREE.CylinderGeometry(spec.armR, 0.05, 0.55, 6), skin, 0, -0.26, 0));
+  var axe = toolMesh('axe'), spear = toolMesh('spear'), torch = toolMesh('torch');
+  axe.position.set(0, -0.58, 0.06); axe.rotation.set(0.25, 0, 0.6); axe.scale.setScalar(1.2);
+  spear.position.set(0, -0.62, 0.06); spear.rotation.set(0.35, 0, 0.45); spear.scale.setScalar(1.15);
+  torch.position.set(0, -0.58, 0.06); torch.rotation.set(-0.15, 0, 0.5); torch.scale.setScalar(1.2);
+  armR.add(axe); armR.add(spear); armR.add(torch);
+  g.add(legL); g.add(legR); g.add(shorts); g.add(torso); g.add(dirt); g.add(hem);
+  g.add(headG); g.add(armL); g.add(armR);
+  g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; } });
+  return { group: g, legL: legL, legR: legR, armL: armL, armR: armR, head: headG, axe: axe, spear: spear, torch: torch };
+}
+/* Rebuild the visible character mesh after a gender pick. */
+function rebuildCharacterMesh() {
+  if (!HAS_3D || !worldGroup || !playerMesh) return;
+  worldGroup.remove(playerMesh);
+  disposeGroup(playerMesh);
+  var pc = buildCharacter(G.gender);
+  playerMesh = pc.group;
+  playerParts = pc;
+  worldGroup.add(playerMesh);
+  syncPlayerMesh();
+}
+function selectCharacter(gender) {
+  if (gender !== 'male' && gender !== 'female') return;
+  G.gender = gender;
+  var m = document.getElementById('char-male'), f = document.getElementById('char-female');
+  if (m && m.classList) m.classList.toggle('sel', gender === 'male');
+  if (f && f.classList) f.classList.toggle('sel', gender === 'female');
+  rebuildCharacterMesh();
+}
+/* Live 3D character previews in the Start-screen buttons (user, 1 Dec. */
+var prevViews = null;
+function initCharPreviews() {
+  if (!HAS_3D) return;
+  prevViews = [];
+  var defs = [
+    { id: 'char-prev-male', gender: 'male' },
+    { id: 'char-prev-female', gender: 'female' }
+  ];
+  for (var i = 0; i < defs.length; i++) {
+    var cv = document.getElementById(defs[i].id);
+    if (!cv) { drawCharPreview(cv, defs[i].gender); continue; }
+    try {
+      var pr = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+      pr.setPixelRatio(1);
+      pr.setSize(110, 110, false);
+      pr.setClearColor(0x000000, 0);
+      var sc = new THREE.Scene();
+      sc.add(new THREE.HemisphereLight(0xffffff, 0x2a3a4a, 1.0));
+      var dl = new THREE.DirectionalLight(0xfff2d0, 1.1);
+      dl.position.set(2, 3, 2.5);
+      sc.add(dl);
+      var pc = buildCharacter(defs[i].gender);
+      pc.axe.visible = true; pc.spear.visible = false; pc.torch.visible = false;
+      sc.add(pc.group);
+      var cam = new THREE.PerspectiveCamera(38, 1, 0.1, 20);
+      cam.position.set(0, 1.35, 3.4);
+      cam.lookAt(0, 1.05, 0);
+      prevViews.push({ renderer: pr, scene: sc, camera: cam, group: pc.group, gender: defs[i].gender });
+    } catch (err) {
+      if (typeof console !== 'undefined' && console.warn) console.warn('[Castaway3D] char preview failed for ' + defs[i].gender + ', using 2D portrait: ' + err);
+      drawCharPreview(cv, defs[i].gender);
+    }
+  }
+}
+function hasCharPreview(gender) {
+  if (!prevViews) return false;
+  for (var i = 0; i < prevViews.length; i++) if (prevViews[i].gender === gender) return true;
+  return false;
+}
+function renderCharPreviews() {
+  if (G.state !== 'menu' || !prevViews) return;
+  for (var pi = 0; pi < prevViews.length; pi++) {
+    var pv = prevViews[pi];
+    pv.group.rotation.y = Math.sin(G.time * 0.5 + pi * 2.1) * 0.55;
+    try { pv.renderer.render(pv.scene, pv.camera); } catch (e) { /* preview only — never break the game */ }
+  }
+}
+function buildCrab() {
+  var g = new THREE.Group();
+  var body = M(new THREE.SphereGeometry(0.34, 10, 8), mat(CFG.pal.crab, 0.8), 0, 0.2, 0);
+  body.scale.set(1.25, 0.55, 1);
+  g.add(body);
+  var clawM = mat('#e04a35', 0.8);
+  g.add(M(new THREE.SphereGeometry(0.13, 8, 6), clawM, -0.42, 0.16, 0.18));
+  g.add(M(new THREE.SphereGeometry(0.13, 8, 6), clawM, 0.42, 0.16, 0.18));
+  var legs = [];
+  for (var i = -1; i <= 1; i++) {
+    var l1 = M(new THREE.CylinderGeometry(0.025, 0.025, 0.4, 4), mat('#8f1f14', 1), -0.3, 0.12, i * 0.18);
+    l1.rotation.z = 1.1; g.add(l1); legs.push(l1);
+    var l2 = M(new THREE.CylinderGeometry(0.025, 0.025, 0.4, 4), mat('#8f1f14', 1), 0.3, 0.12, i * 0.18);
+    l2.rotation.z = -1.1; g.add(l2); legs.push(l2);
+  }
+  g.userData.legs = legs; /* walk cycle (audit-inv) */
+  var eyeM = mat('#111111', 0.5, 'emissive');
+  g.add(M(new THREE.SphereGeometry(0.035, 6, 5), eyeM, -0.12, 0.4, 0.24, false));
+  g.add(M(new THREE.SphereGeometry(0.035, 6, 5), eyeM, 0.12, 0.4, 0.24, false));
+  return g;
+}
+/* Fix round 5 P1 (1 Dec 2026): the boar MUST face +Z like every other. */
+function buildBoar() {
+  var g = new THREE.Group();
+  var body = M(new THREE.SphereGeometry(0.5, 10, 8), mat(CFG.pal.boar, 1), 0, 0.55, 0);
+  body.scale.set(0.9, 0.85, 1.5);
+  g.add(body);
+  var head = M(new THREE.SphereGeometry(0.3, 10, 8), mat('#5d4630', 1), 0, 0.6, 0.62);
+  g.add(head);
+  var snout = M(new THREE.CylinderGeometry(0.11, 0.13, 0.2, 6), mat('#5d4630', 1), 0, 0.55, 0.85);
+  snout.rotation.x = Math.PI / 2;
+  g.add(snout);
+  var tuskM = mat('#efe6d0', 0.5);
+  var t1 = M(new THREE.ConeGeometry(0.04, 0.16, 5), tuskM, 0.12, 0.48, 0.82);
+  t1.rotation.x = 2.2; g.add(t1);
+  var t2 = M(new THREE.ConeGeometry(0.04, 0.16, 5), tuskM, -0.12, 0.48, 0.82);
+  t2.rotation.x = 2.2; g.add(t2);
+  var earM = mat('#2c1f14', 1);
+  var e1 = M(new THREE.ConeGeometry(0.09, 0.2, 4), earM, 0.14, 0.88, 0.5);
+  var e2 = M(new THREE.ConeGeometry(0.09, 0.2, 4), earM, -0.14, 0.88, 0.5);
+  g.add(e1); g.add(e2);
+  var eyeM = mat('#ff2a1a', 0.5, 'emissive');
+  g.add(M(new THREE.SphereGeometry(0.04, 6, 5), eyeM, 0.14, 0.68, 0.72, false));
+  g.add(M(new THREE.SphereGeometry(0.04, 6, 5), eyeM, -0.14, 0.68, 0.72, false));
+  var legM = mat('#33241a', 1);
+  var lp = [[-0.22, -0.5], [0.22, -0.5], [-0.22, 0.5], [0.22, 0.5]];
+  var blegs = [];
+  /* Hip-pivot legs (user, 1 Dec 2026): geometry translated so the pivot. */
+  for (var i = 0; i < 4; i++) {
+    var lgeo = new THREE.CylinderGeometry(0.07, 0.07, 0.5, 5);
+    lgeo.translate(0, -0.25, 0);
+    var lg = M(lgeo, legM, lp[i][0], 0.5, lp[i][1]); g.add(lg); blegs.push(lg);
+  }
+  g.userData.legs = blegs; /* walk cycle (audit-inv) */
+  return g;
+}
+/* Stalker look — pure data so the Node harness can verify the new. */
+function stalkerSpec() {
+  return { robeTop: 0.14, robeBottom: 0.42, height: 1.5, arms: true, armLen: 0.55, tattered: true, eyeR: 0.07 };
+}
+/* Shared red glow texture for the stalker eyes (critic round-2 P2-4:
+   the emissive eye spheres alone did not read in captures). */
+var _eyeGlowTex = null;
+function eyeGlowTex() {
+  if (_eyeGlowTex) return _eyeGlowTex;
+  var cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  var c = cv.getContext('2d');
+  var g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,60,30,0.95)');
+  g.addColorStop(0.4, 'rgba(255,40,20,0.45)');
+  g.addColorStop(1, 'rgba(255,40,20,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  _eyeGlowTex = new THREE.CanvasTexture(cv);
+  return _eyeGlowTex;
+}
+function buildStalker() {
+  var g = new THREE.Group();
+  var sp = stalkerSpec();
+  var robe = M(new THREE.CylinderGeometry(sp.robeTop, sp.robeBottom, sp.height, 8), mat('#241a33', 1), 0, sp.height / 2, 0);
+  g.add(robe);
+  /* Gaunt shoulders + thin arms hanging down — no longer a smooth pawn. */
+  var sh = M(new THREE.SphereGeometry(0.26, 8, 6), mat('#241a33', 1), 0, 1.32, 0);
+  sh.scale.set(1.25, 0.55, 0.9);
+  g.add(sh);
+  var armM = mat('#1a1226', 1);
+  var aL = M(new THREE.CylinderGeometry(0.045, 0.035, sp.armLen, 5), armM, -0.3, 1.05, 0.08);
+  aL.rotation.z = 0.18; g.add(aL);
+  var aR = M(new THREE.CylinderGeometry(0.045, 0.035, sp.armLen, 5), armM, 0.3, 1.05, 0.08);
+  aR.rotation.z = -0.18; g.add(aR);
+  g.userData.arms = [aL, aR]; g.userData.robe = robe; /* sway (audit-inv) */
+  /* Tattered hem: three small points at the robe base. */
+  for (var i = -1; i <= 1; i++) {
+    var t = M(new THREE.ConeGeometry(0.09, 0.3, 4), mat('#241a33', 1), i * 0.22, 0.08, 0);
+    t.rotation.x = Math.PI; g.add(t);
+  }
+  var hood = M(new THREE.SphereGeometry(0.24, 10, 8), mat('#241a33', 1), 0, 1.52, 0);
+  hood.scale.set(1, 1.1, 1);
+  g.add(hood);
+  var face = M(new THREE.SphereGeometry(0.16, 8, 6), mat('#0d0812', 1), 0, 1.5, 0.12);
+  g.add(face);
+  var eyeM = mat('#ff2a1a', 0.5, 'emissive');
+  g.add(M(new THREE.SphereGeometry(sp.eyeR, 6, 5), eyeM, -0.06, 1.54, 0.26, false));
+  g.add(M(new THREE.SphereGeometry(sp.eyeR, 6, 5), eyeM, 0.06, 1.54, 0.26, false));
+  /* Red glow sprite across both eyes so the stare reads at a distance. */
+  var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: eyeGlowTex(), color: 0xff4030, transparent: true, opacity: 0.9, depthWrite: false }));
+  glow.scale.set(0.55, 0.3, 1);
+  glow.position.set(0, 1.54, 0.3);
+  g.add(glow);
+  return g;
+}
+function buildCampfire() {
+  var g = new THREE.Group();
+  var stoneM = mat('#8d8d94', 1);
+  for (var i = 0; i < 6; i++) {
+    var a = (i / 6) * TAU;
+    g.add(M(new THREE.SphereGeometry(0.11, 6, 5), stoneM, Math.cos(a) * 0.32, 0.08, Math.sin(a) * 0.32));
+  }
+  var logM = mat('#6b4423', 1);
+  var l1 = M(new THREE.CylinderGeometry(0.05, 0.05, 0.55, 5), logM, 0, 0.1, 0);
+  l1.rotation.z = Math.PI / 2; l1.rotation.y = 0.6;
+  var l2 = M(new THREE.CylinderGeometry(0.05, 0.05, 0.55, 5), logM, 0, 0.1, 0);
+  l2.rotation.z = Math.PI / 2; l2.rotation.y = -0.6;
+  g.add(l1); g.add(l2);
+  var flame = M(new THREE.ConeGeometry(0.16, 0.5, 7), mat('#ff9a2a', 0.6, 'emissive'), 0, 0.38, 0, false);
+  var flame2 = M(new THREE.ConeGeometry(0.09, 0.32, 7), mat('#ffd94d', 0.6, 'emissive'), 0, 0.34, 0, false);
+  g.add(flame); g.add(flame2);
+  g.userData.flame = flame; g.userData.flame2 = flame2;
+  return g;
+}
+/* Shelter roof (critic P2-5: thatch, not bright green). */
+function shelterSpec() {
+  return { roofA: '#a8893f', roofB: '#8f7a33', ridge: true, slats: true };
+}
+function buildShelter() {
+  var g = new THREE.Group();
+  var logM = mat('#7a5230', 1);
+  for (var i = 0; i < 4; i++) {
+    var w = M(new THREE.CylinderGeometry(0.09, 0.09, 1.6, 6), logM, 0, 0.12 + i * 0.18, -0.55);
+    w.rotation.z = Math.PI / 2;
+    g.add(w);
+    var w2 = M(new THREE.CylinderGeometry(0.09, 0.09, 1.6, 6), logM, 0, 0.12 + i * 0.18, 0.55);
+    w2.rotation.z = Math.PI / 2;
+    g.add(w2);
+  }
+  var sp2 = shelterSpec();
+  var leafM = mat(sp2.roofA, 1), leafM2 = mat(sp2.roofB, 1);
+  var r1 = M(new THREE.BoxGeometry(1.9, 0.08, 0.85), leafM, 0, 1.05, -0.32);
+  r1.rotation.x = 0.5;
+  var r2 = M(new THREE.BoxGeometry(1.9, 0.08, 0.85), leafM2, 0, 1.05, 0.32);
+  r2.rotation.x = -0.5;
+  g.add(r1); g.add(r2);
+  /* Ridge beam along the roof peak + thin thatch slats on each panel. */
+  if (sp2.ridge) g.add(M(new THREE.BoxGeometry(1.95, 0.09, 0.12), mat('#6b4423', 1), 0, 1.32, 0));
+  if (sp2.slats) {
+    for (var i = -1; i <= 1; i++) {
+      var s1 = M(new THREE.BoxGeometry(0.07, 0.05, 0.8), mat('#7a6230', 1), i * 0.55, 1.1, -0.32);
+      s1.rotation.x = 0.5; g.add(s1);
+      var s2 = M(new THREE.BoxGeometry(0.07, 0.05, 0.8), mat('#7a6230', 1), i * 0.55, 1.1, 0.32);
+      s2.rotation.x = -0.5; g.add(s2);
+    }
+  }
+  g.add(M(new THREE.BoxGeometry(0.5, 0.7, 0.06), mat('#3d2712', 1), 0, 0.45, 0.58, false));
+  return g;
+}
+function buildSpikes() {
+  var g = new THREE.Group();
+  var woodM = mat('#8a5a2b', 1);
+  for (var i = -1; i <= 1; i++) {
+    var c = M(new THREE.ConeGeometry(0.11, 0.75, 5), woodM, i * 0.32, 0.38, 0);
+    g.add(c);
+  }
+  g.add(M(new THREE.BoxGeometry(1.1, 0.08, 0.3), mat('#6b4423', 1), 0, 0.04, 0));
+  return g;
+}
+function buildWreck() {
+  var g = new THREE.Group();
+  var hull = M(new THREE.BoxGeometry(2.4, 0.55, 0.9), mat('#5e3d22', 1), 0, 0.3, 0);
+  hull.rotation.z = 0.12;
+  g.add(hull);
+  var deck = M(new THREE.BoxGeometry(2.2, 0.08, 0.8), mat('#7a5230', 1), 0, 0.58, 0);
+  deck.rotation.z = 0.12;
+  g.add(deck);
+  var mast = M(new THREE.CylinderGeometry(0.06, 0.08, 2.2, 6), mat('#5e3d22', 1), -0.4, 1.5, 0);
+  mast.rotation.z = 0.35;
+  g.add(mast);
+  var sail = M(new THREE.PlaneGeometry(1.1, 1.0), mat('#efe6d0', 1, 'double'), 0.25, 1.9, 0, false);
+  sail.rotation.y = 0.5;
+  g.add(sail);
+  var p1 = M(new THREE.BoxGeometry(0.5, 0.07, 0.16), mat('#6b4423', 1), 1.4, 0.05, 0.5);
+  p1.rotation.y = 0.7;
+  g.add(p1);
+  return g;
+}
+function buildCave(h) {
+  var g = new THREE.Group();
+  var rock = M(new THREE.BoxGeometry(2.0, 1.6, 0.7), mat('#6e6e76', 1), 0, 0.8, 0);
+  g.add(rock);
+  var mouth = M(new THREE.CircleGeometry(0.55, 12), mat('#14100c', 1), 0, 0.55, 0.36, false);
+  g.add(mouth);
+  var glow = M(new THREE.SphereGeometry(0.16, 8, 6), mat('#ff9a2a', 0.6, 'emissive'), 0, 0.32, 0.4, false);
+  g.add(glow);
+  var rim1 = M(new THREE.SphereGeometry(0.14, 6, 5), mat('#8d8d94', 1), -0.5, 1.05, 0.36, false);
+  var rim2 = M(new THREE.SphereGeometry(0.14, 6, 5), mat('#8d8d94', 1), 0.5, 1.05, 0.36, false);
+  g.add(rim1); g.add(rim2);
+  return g;
+}
+function buildStructureMesh(kind) {
+  if (kind === 'campfire') return buildCampfire();
+  if (kind === 'shelter') return buildShelter();
+  return buildSpikes();
+}
+/* 2D item icons for the HUD hotbar / craft panel (unchanged from 2.5D). */
+function poly(c, pts) {
+  c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+  for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+  c.closePath(); c.fill();
+}
+function disc(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
+function drawItemShape(c, kind, x, y, s, angle, time) {
+  c.save(); c.translate(x, y); c.rotate(angle || 0);
+  if (kind === 'axe') {
+    c.strokeStyle = '#6b4423'; c.lineWidth = 3.4 * s; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(0, 8 * s); c.lineTo(0, -10 * s); c.stroke();
+    c.fillStyle = '#9a9aa2';
+    poly(c, [[-1, -14 * s], [9 * s, -11 * s], [8 * s, -4 * s], [-1, -6 * s]]);
+    c.fillStyle = '#7d7d85'; poly(c, [[-1, -14 * s], [9 * s, -11 * s], [9 * s, -13 * s], [-1, -16 * s]]);
+    c.strokeStyle = '#c9a86a'; c.lineWidth = 1.6 * s;
+    c.beginPath(); c.moveTo(-2 * s, -9 * s); c.lineTo(2 * s, -9 * s); c.stroke();
+  } else if (kind === 'spear') {
+    c.strokeStyle = '#7a5230'; c.lineWidth = 3 * s; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(0, 12 * s); c.lineTo(0, -12 * s); c.stroke();
+    c.fillStyle = '#c8ccd4';
+    poly(c, [[0, -22 * s], [4 * s, -11 * s], [0, -13 * s], [-4 * s, -11 * s]]);
+  } else if (kind === 'torch') {
+    c.strokeStyle = '#6b4423'; c.lineWidth = 3.4 * s; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(0, 10 * s); c.lineTo(0, -4 * s); c.stroke();
+    var fl = 1 + Math.sin((time || 0) * 9 + x) * 0.18;
+    c.fillStyle = '#ff9a2a';
+    c.beginPath(); c.moveTo(0, -16 * s * fl); c.quadraticCurveTo(5 * s, -8 * s, 0, -3 * s);
+    c.quadraticCurveTo(-5 * s, -8 * s, 0, -16 * s * fl); c.fill();
+    c.fillStyle = '#ffd94d';
+    c.beginPath(); c.moveTo(0, -12 * s * fl); c.quadraticCurveTo(3 * s, -7 * s, 0, -3 * s);
+    c.quadraticCurveTo(-3 * s, -7 * s, 0, -12 * s * fl); c.fill();
+  } else if (kind === 'wood') {
+    c.fillStyle = '#8a5a2b';
+    c.beginPath(); c.ellipse(0, 0, 9 * s, 5.5 * s, -0.5, 0, TAU); c.fill();
+    c.fillStyle = '#c9a86a';
+    c.beginPath(); c.ellipse(6 * s, -3.5 * s, 3.4 * s, 3.4 * s, 0, 0, TAU); c.fill();
+    c.strokeStyle = '#7a4a20'; c.lineWidth = 1 * s;
+    c.beginPath(); c.arc(6 * s, -3.5 * s, 1.8 * s, 0, TAU); c.stroke();
+  } else if (kind === 'stone') {
+    c.fillStyle = '#9a9aa2';
+    poly(c, [[-7 * s, 3 * s], [-4 * s, -6 * s], [4 * s, -7 * s], [8 * s, 0], [3 * s, 5 * s], [-4 * s, 5 * s]]);
+    c.fillStyle = '#c9c9cf';
+    poly(c, [[-4 * s, -6 * s], [4 * s, -7 * s], [1 * s, -1 * s], [-3 * s, -1 * s]]);
+  } else if (kind === 'coconut') {
+    c.fillStyle = '#6b4423'; disc(c, 0, 0, 7.5 * s);
+    c.fillStyle = '#8a5a2b'; disc(c, -2 * s, -2 * s, 4.5 * s);
+    c.fillStyle = '#3d2712'; disc(c, -3 * s, -4 * s, 1.2 * s); disc(c, 1 * s, -4.5 * s, 1.2 * s);
+  } else if (kind === 'fiber') {
+    c.strokeStyle = '#7fb53a'; c.lineWidth = 2.2 * s; c.lineCap = 'round';
+    for (var i = -1; i <= 1; i++) {
+      c.beginPath(); c.moveTo(i * 4 * s, 6 * s);
+      c.quadraticCurveTo(i * 6 * s, -2 * s, i * 8 * s, -7 * s); c.stroke();
+    }
+  } else if (kind === 'campfire') {
+    c.fillStyle = '#8d8d94';
+    for (var i = 0; i < 6; i++) { var a = (i / 6) * TAU; disc(c, Math.cos(a) * 8 * s, Math.sin(a) * 3.5 * s, 2.6 * s); }
+    c.strokeStyle = '#6b4423'; c.lineWidth = 2.6 * s;
+    c.beginPath(); c.moveTo(-6 * s, 2 * s); c.lineTo(6 * s, -2 * s); c.stroke();
+    c.beginPath(); c.moveTo(6 * s, 2 * s); c.lineTo(-6 * s, -2 * s); c.stroke();
+    var fl2 = 1 + Math.sin((time || 0) * 8) * 0.2;
+    c.fillStyle = '#ff9a2a';
+    c.beginPath(); c.moveTo(0, -13 * s * fl2); c.quadraticCurveTo(4.5 * s, -5 * s, 0, 0);
+    c.quadraticCurveTo(-4.5 * s, -5 * s, 0, -13 * s * fl2); c.fill();
+  } else if (kind === 'shelter') {
+    c.fillStyle = '#7a5230'; poly(c, [[-11 * s, 0], [-11 * s, -9 * s], [11 * s, -9 * s], [11 * s, 0]]);
+    c.fillStyle = '#3d2712'; poly(c, [[-3.5 * s, 0], [-3.5 * s, -6 * s], [3.5 * s, -6 * s], [3.5 * s, 0]]);
+    c.fillStyle = CFG.pal.palmLeaf;
+    poly(c, [[-14 * s, -9 * s], [0, -19 * s], [14 * s, -9 * s]]);
+    c.strokeStyle = '#237a33'; c.lineWidth = 1.2 * s;
+    c.beginPath(); c.moveTo(-7 * s, -13 * s); c.lineTo(-3 * s, -9 * s); c.moveTo(7 * s, -13 * s); c.lineTo(3 * s, -9 * s); c.stroke();
+  } else if (kind === 'spikes') {
+    c.fillStyle = '#8a5a2b';
+    for (var j = -1; j <= 1; j++) {
+      poly(c, [[j * 7 * s - 3 * s, 4 * s], [j * 7 * s, -11 * s], [j * 7 * s + 3 * s, 4 * s]]);
+    }
+    c.fillStyle = '#c9c9cf';
+    poly(c, [[-10 * s, -11 * s], [0, -14 * s], [10 * s, -11 * s]]);
+  }
+  c.restore();
+}
+function drawIconInto(cv, kind) {
+  var c = cv.getContext('2d');
+  c.clearRect(0, 0, cv.width, cv.height);
+  drawItemShape(c, kind, cv.width / 2, cv.height / 2 + 2, 1.05, 0, 0);
+}
+
+/* ---------------- 8. Collision ---------------- */
+function nodeBlockRadius(n) {
+  if (!n.alive) return 0;
+  if (n.kind === 'palm' || n.kind === 'tree') return 0.32;
+  if (n.kind === 'rock') return 0.55;
+  return 0;
+}
+function structBlockRadius(s) {
+  if (s.kind === 'campfire') return 0.5;
+  if (s.kind === 'shelter') return 1.1;
+  return 0.45;
+}
+function hitsObstacle(x, y, r) {
+  if (x < 1 || y < 1 || x > CFG.worldW - 2 || y > CFG.worldH - 2) return true;
+  var pts = [[x - r, y], [x + r, y], [x, y - r], [x, y + r], [x - r * 0.7, y - r * 0.7], [x + r * 0.7, y + r * 0.7]];
+  for (var i = 0; i < pts.length; i++) if (!isWalkableTile(pts[i][0], pts[i][1])) return true;
+  for (var j = 0; j < G.nodes.length; j++) {
+    var n = G.nodes[j], br = nodeBlockRadius(n);
+    if (br > 0 && dist2(x, y, n.x, n.y) < (r + br) * (r + br)) return true;
+  }
+  for (var k = 0; k < G.structures.length; k++) {
+    var s = G.structures[k], sr = structBlockRadius(s);
+    if (dist2(x, y, s.x, s.y) < (r + sr) * (r + sr)) return true;
+  }
+  return false;
+}
+function moveCircle(x, y, dx, dy, r) {
+  var nx = x + dx;
+  if (!hitsObstacle(nx, y, r)) x = nx;
+  var ny = y + dy;
+  if (!hitsObstacle(x, ny, r)) y = ny;
+  return { x: x, y: y };
+}
+
+/* ---------------- 9. Inventory, crafting, building, eating ---------------- */
+function canAfford(cost) {
+  for (var k in cost) if ((G.inv[k] || 0) < cost[k]) return false;
+  return true;
+}
+function pay(cost) { for (var k in cost) G.inv[k] -= cost[k]; }
+function costText(cost) {
+  var parts = [];
+  if (cost.wood) parts.push(cost.wood + ' Wood');
+  if (cost.stone) parts.push(cost.stone + ' Stone');
+  if (cost.fiber) parts.push(cost.fiber + ' Fiber');
+  return parts.join(' + ');
+}
+/* Audit-inv (1 Dec 2026): when a recipe is unaffordable, say exactly. */
+function missingText(cost) {
+  var miss = [], src = [];
+  if ((G.inv.wood || 0) < (cost.wood || 0)) { miss.push((cost.wood - (G.inv.wood || 0)) + ' Wood'); src.push('chop palms & trees'); }
+  if ((G.inv.stone || 0) < (cost.stone || 0)) { miss.push((cost.stone - (G.inv.stone || 0)) + ' Stone'); src.push('smash grey boulders'); }
+  if ((G.inv.fiber || 0) < (cost.fiber || 0)) { miss.push((cost.fiber - (G.inv.fiber || 0)) + ' Fiber'); src.push('chop bushes'); }
+  if (!miss.length) return '';
+  return 'Need ' + miss.join(' + ') + ' — ' + src.join(', ');
+}
+/* Cost line HTML for the craft panel. */
+function costHtml(cost) {
+  function part(have, need, label) {
+    return '<span style="color:' + (have >= need ? '#ffd26e' : '#ff7a6e') + '">' + need + ' ' + label + '</span>';
+  }
+  var parts = [];
+  if (cost.wood) parts.push(part(G.inv.wood || 0, cost.wood, 'Wood'));
+  if (cost.stone) parts.push(part(G.inv.stone || 0, cost.stone, 'Stone'));
+  if (cost.fiber) parts.push(part(G.inv.fiber || 0, cost.fiber, 'Fiber'));
+  return parts.join(' + ');
+}
+/* Audit-inv (1 Dec 2026): actionable hunger warning. */
+function hungerWarnText(hunger, coconut) {
+  if (hunger <= 0) return 'Starving! Click EAT or press F';
+  if (hunger < 35) return coconut > 0 ? 'Hungry! Click EAT or press F to eat a coconut' : 'Hungry! Chop a palm tree for coconuts';
+  return '';
+}
+/* Damage label per weapon, strongest first (user request 1 Dec 2026).
+   Lv2 numbers match weaponOfSlot: spear 50, torch 16, axe stays 20. */
+function weaponDmgText(id) {
+  if (id === 'spear') return '#1 · DMG 36 → 50';
+  if (id === 'axe') return '#2 · DMG 20';
+  if (id === 'torch') return '#3 · DMG 10 → 16';
+  return '';
+}
+/* Day/night phase clock (user request 1 Dec 2026). Pure helpers so the
+   Node harness can test them. fmtClock(72) === '1:12'. */
+function fmtClock(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+function phaseRemaining(isNight, cycleT) { return (isNight ? CFG.nightLen : CFG.dayLen) - cycleT; }
+function selectSlot(i) {
+  G.selected = clamp(i, 0, 5);
+  G.placement = null;
+  /* Fix round 5 (shortcut audit): selecting a slot cancels demolish. */
+  G.demolish = false;
+  /* Fix round 7: torch light is useless in daylight — warn once per day. */
+  if (G.hotbar[G.selected].id === 'torch' && !G.isNight && G.torchDayWarn !== G.day) {
+    G.torchDayWarn = G.day;
+    toast('Torch light is useless in daylight — it only shines at night');
+  }
+  updateHotbar();
+}
+function tryCraft(recipe) {
+  if (G.state !== 'playing' || G.paused || G.player.dead) return;
+  /* Fix round 5 (shortcut audit): crafting is a different mode from. */
+  G.demolish = false;
+  if (recipe.kind === 'tool') {
+    if (G.toolLevel[recipe.id] >= 2) { toast(recipe.name + ' is already maxed'); return; }
+    if (!canAfford(recipe.cost)) { toast(missingText(recipe.cost)); AudioSys.tone(140, 0.15, 'square', 0.12, 90); return; }
+    pay(recipe.cost);
+    G.toolLevel[recipe.id] = 2;
+    var slot = recipe.id === 'axe' ? 0 : recipe.id === 'spear' ? 1 : 2;
+    selectSlot(slot);
+    G.stats.crafted++;
+    AudioSys.craft();
+    addPopup(G.player.x, G.player.y, 'Upgraded ' + recipe.name + '!', '#ffd26e');
+    toast(recipe.name + ' upgraded to Lv 2');
+    refreshCraftPanel();
+    return;
+  }
+  if (!canAfford(recipe.cost)) { toast(missingText(recipe.cost)); AudioSys.tone(140, 0.15, 'square', 0.12, 90); return; }
+  G.placement = { recipe: recipe };
+  G.placeRot = 0; /* fix round 5: fence starts unrotated each arming */
+  toast(recipe.name + ': click the ground to place (left-click confirms)');
+  refreshCraftPanel();
+}
+function ghostTile() {
+  return { x: Math.floor(G.mouse.wx), y: Math.floor(G.mouse.wy) };
+}
+function placementValid(tx, ty) {
+  var cx = tx + 0.5, cy = ty + 0.5;
+  if (!isWalkableTile(cx, cy)) return false;
+  /* Fix round 5 P0: never build on top of the player. */
+  if (dist2(cx, cy, G.player.x, G.player.y) < 1.44) return false;
+  if (dist2(cx, cy, G.player.x, G.player.y) > 4.5 * 4.5) return false;
+  for (var i = 0; i < G.nodes.length; i++) {
+    if (dist2(cx, cy, G.nodes[i].x, G.nodes[i].y) < 0.9) return false;
+  }
+  for (var j = 0; j < G.structures.length; j++) {
+    /* Audit-inv: adjacent structures need centre distance >= 0.6. */
+    if (dist2(cx, cy, G.structures[j].x, G.structures[j].y) < 0.36) return false;
+  }
+  for (var k = 0; k < G.enemies.length; k++) {
+    if (dist2(cx, cy, G.enemies[k].x, G.enemies[k].y) < 1.0) return false;
+  }
+  return true;
+}
+function tryPlace() {
+  if (!G.placement) return false;
+  var g = ghostTile();
+  if (!placementValid(g.x, g.y)) { toast('Cannot build here'); AudioSys.tone(140, 0.15, 'square', 0.12, 90); return false; }
+  var r = G.placement.recipe;
+  /* Fix round 5: with keep-armed fencing the player can click again
+     after spending the last wood — never let the cost go negative. */
+  if (!canAfford(r.cost)) { toast(missingText(r.cost)); G.placement = null; refreshCraftPanel(); return false; }
+  pay(r.cost);
+  var s = { kind: r.id, x: g.x + 0.5, y: g.y + 0.5, hp: r.id === 'spikes' ? CFG.spikeHp : 999, burn: r.id === 'campfire' ? CFG.campfireBurn : 0, mesh: null, rot: G.placeRot || 0 };
+  G.structures.push(s);
+  G.stats.built++;
+  AudioSys.place();
+  burst(s.x, s.y, 6, '#c9a86a', 8, 1.6, 2);
+  addPopup(s.x, s.y, r.name + ' built!', '#7dff8a');
+  /* Fix round 5 (critic P2-4): keep a Spike Wall armed so a fence can
+     be built in a row — one arm per wall made fencing tedious. */
+  if (r.id === 'spikes' && canAfford(r.cost)) {
+    toast(r.name + ' built — click again for the next wall (Esc to stop)');
+  } else {
+    toast(r.name + ' built');
+    G.placement = null;
+  }
+  refreshCraftPanel();
+  return true;
+}
+/* Fix round 5 P0 (user's chosen solution, 1 Dec 2026): when trapped. */
+function nearestStructureAt(wx, wy, maxD) {
+  var best = null, bd = maxD * maxD;
+  for (var i = 0; i < G.structures.length; i++) {
+    var s = G.structures[i], d2 = dist2(wx, wy, s.x, s.y);
+    if (d2 < bd) { bd = d2; best = s; }
+  }
+  return best;
+}
+function structureName(kind) {
+  return kind === 'campfire' ? 'Campfire' : kind === 'shelter' ? 'Log Shelter' : 'Spike Wall';
+}
+function showDemolishConfirm(s) {
+  G.demolishTarget = s;
+  G.demolish = false;
+  var m = document.getElementById('dc-msg');
+  if (m) m.textContent = 'Demolish this ' + structureName(s.kind) + '? This cannot be undone.';
+  var ov = document.getElementById('demolish-confirm');
+  if (ov && ov.classList) ov.classList.remove('hidden');
+}
+function hideDemolishConfirm() {
+  G.demolishTarget = null;
+  var ov = document.getElementById('demolish-confirm');
+  if (ov && ov.classList) ov.classList.add('hidden');
+}
+function demolishStructure(s) {
+  var i = G.structures.indexOf(s);
+  if (i < 0) return false;
+  removeObjMesh(s);
+  G.structures.splice(i, 1);
+  burst(s.x, s.y, 10, '#c9a86a', 8, 2, 2);
+  AudioSys.craft();
+  toast(structureName(s.kind) + ' demolished');
+  return true;
+}
+function tryDemolishAt() {
+  var s = nearestStructureAt(G.mouse.wx, G.mouse.wy, 1.5);
+  if (!s) { toast('No building there — click one of your buildings'); return false; }
+  if (dist2(s.x, s.y, G.player.x, G.player.y) > 4.5 * 4.5) { toast('Too far — get closer to demolish it'); return false; }
+  showDemolishConfirm(s);
+  return true;
+}
+function tryEat() {
+  /* Final scheme (user, 1 Dec 2026): eat ONLY via the on-screen EAT button. */
+  if (G.state !== 'playing' || G.paused || !G.player || G.player.dead) return false;
+  if (G.inv.coconut <= 0) { toast('No coconuts — chop palm trees'); return false; }
+  if (G.player.hunger >= 100) { toast('Already full'); return false; }
+  G.inv.coconut--;
+  G.player.hunger = Math.min(100, G.player.hunger + CFG.coconutFood);
+  G.stats.eaten++;
+  AudioSys.eat();
+  addPopup(G.player.x, G.player.y, '+' + CFG.coconutFood + ' Hunger', '#ffb03a');
+  updateHotbar();
+  return true;
+}
+function nearestDeadCampfire() {
+  for (var i = 0; i < G.structures.length; i++) {
+    var s = G.structures[i];
+    if (s.kind === 'campfire' && s.burn <= 0 && dist2(s.x, s.y, G.player.x, G.player.y) < 6.25) return s;
+  }
+  return null;
+}
+function contextAction() {
+  /* Final scheme (user, 1 Dec 2026): this is now ONLY the campfire-rekindle. */
+  if (G.state !== 'playing' || G.player.dead) return;
+  if (G.placement) { tryPlace(); return; }
+  var dead = nearestDeadCampfire();
+  if (dead) {
+    if (G.inv.fiber >= 2) {
+      G.inv.fiber -= 2; dead.burn = CFG.campfireBurn;
+      AudioSys.craft(); addPopup(dead.x, dead.y, 'Campfire rekindled!', '#ff9a2a');
+      refreshCraftPanel();
+    } else toast('Campfire is out — need 2 Fiber to rekindle');
+    return;
+  }
+  if (G.selected === 5) tryEat();
+  else toast('Click EAT or press F to eat a coconut');
+}
+/* Night fire hint — the one thing a new player must never get stuck on. */
+function fireHint() {
+  var none = { show: false, action: null, label: '', sub: '', disabled: false };
+  if (G.state !== 'playing' || !G.isNight || !G.player || G.player.dead) return none;
+  if (isWarm()) return none;
+  var h = { show: true, action: null, label: '', sub: '', disabled: false };
+  var dead = nearestDeadCampfire();
+  var lit = nearestLitCampfire(G.player.x, G.player.y, 1e9);
+  if (G.selected !== 2) {
+    h.action = 'torch'; h.label = 'Light Torch [3]';
+    h.sub = 'Torch gives light only — you stay cold! Build a Campfire to get warm.';
+  } else if (dead) {
+    h.action = 'rekindle'; h.label = 'Rekindle Campfire';
+    h.sub = G.inv.fiber >= 2 ? 'Campfire burnt out — relight it with 2 Fiber.' : 'Campfire burnt out — needs 2 Fiber (chop bushes).';
+    h.disabled = G.inv.fiber < 2;
+  } else if (G.placement && G.placement.recipe.id === 'campfire') {
+    h.action = 'place-near'; h.label = 'Place Campfire';
+    h.sub = 'Campfire ready — tap this button to place it near you.';
+  } else if (!G.structures.some(function (s) { return s.kind === 'campfire'; })) {
+    var cf = RECIPES[3];
+    if (canAfford(cf.cost)) {
+      h.action = 'craft-place'; h.label = 'Craft & Place Campfire';
+      h.sub = 'You need warmth — a campfire is crafted and placed near you.';
+    } else {
+      h.sub = 'Collect ' + Math.max(0, 4 - G.inv.wood) + ' Wood + ' + Math.max(0, 2 - G.inv.stone) + ' Stone for a Campfire.';
+    }
+  } else if (lit) {
+    h.sub = 'A campfire is burning nearby — walk closer to warm up!';
+  }
+  if (!h.label && !h.sub) return none;
+  return h;
+}
+function placeNearPlayer(recipe) {
+  var p = G.player;
+  var offs = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [0, 2], [-2, 0], [0, -2]];
+  for (var i = 0; i < offs.length; i++) {
+    var tx = Math.floor(p.x) + offs[i][0], ty = Math.floor(p.y) + offs[i][1];
+    if (placementValid(tx, ty)) {
+      G.mouse.wx = tx + 0.5; G.mouse.wy = ty + 0.5;
+      return tryPlace();
+    }
+  }
+  toast('No empty spot near you');
+  return false;
+}
+function fireHintAction(action) {
+  if (!action) return;
+  if (G.paused) return; /* frozen while Help / pause menu is open */
+  if (action === 'torch') { selectSlot(2); toast('Torch lit (light only) — craft a Campfire to get warm'); }
+  else if (action === 'rekindle') { contextAction(); }
+  else if (action === 'place-near') { placeNearPlayer(G.placement.recipe); }
+  else if (action === 'craft-place') {
+    var cf = RECIPES[3];
+    if (!canAfford(cf.cost)) { toast(missingText(cf.cost)); return; }
+    tryCraft(cf); /* arms placement */
+    if (!placeNearPlayer(cf)) { /* stays armed: ghost preview + click to place */ }
+  }
+  renderFireHint();
+}
+function renderFireHint() {
+  var el = document.getElementById('fire-hint');
+  if (!el) return;
+  var h = fireHint();
+  if (!h.show) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  var btn = document.getElementById('fire-hint-btn');
+  var sub = document.getElementById('fh-sub');
+  if (btn) {
+    /* Fix round 6: the fire-hint button has a keyboard twin (V) now —
+       show it on the button so a beginner can find it. */
+    btn.textContent = (h.label || 'Light Fire') + (h.action ? ' [V]' : '');
+    btn.disabled = !!h.disabled;
+    btn.style.display = h.action ? 'inline-block' : 'none';
+  }
+  if (sub) sub.textContent = h.sub || '';
+}
+
+/* ---------------- 10. Harvest + combat ---------------- */
+function weaponOfSlot() {
+  var slot = G.hotbar[G.selected];
+  if (slot.kind === 'tool') return slot.id;
+  return 'axe';
+}
+function weaponStats(id) {
+  if (id === 'spear') return { dmg: G.toolLevel.spear >= 2 ? 50 : CFG.spearDamage, range: CFG.spearRange, rate: CFG.spearRate };
+  if (id === 'torch') return { dmg: G.toolLevel.torch >= 2 ? 16 : CFG.torchDamage, range: CFG.torchRange, rate: CFG.torchRate };
+  return { dmg: CFG.axeDamage, range: CFG.axeRange, rate: CFG.axeRate };
+}
+function pickTarget(list, range, aimA) {
+  var p = G.player, best = null, bestScore = 1e9;
+  for (var i = 0; i < list.length; i++) {
+    var o = list[i];
+    if (o.alive === false || o.dead) continue;
+    var d2 = dist2(p.x, p.y, o.x, o.y);
+    if (d2 > range * range) continue;
+    var a = angleTo(p.x, p.y, o.x, o.y);
+    var da = Math.abs(((a - aimA + Math.PI * 3) % TAU) - Math.PI);
+    var score = da * 2 + Math.sqrt(d2) * 0.35;
+    if (score < bestScore) { bestScore = score; best = o; }
+  }
+  return best ? { o: best, score: bestScore } : null;
+}
+/* Throttled hint (game time, so the Node harness can drive it): the
+   player tried to harvest with a spear or torch. */
+function axeOnlyHint() {
+  if (G.time - (G.axeHintT || -99) < 2.5) return;
+  G.axeHintT = G.time;
+  toast('Only the Axe can chop wood and smash stone — select slot 1');
+}
+/* Torch light as pure data (render loop + harness share it). */
+function torchLightState() {
+  if (G.hotbar[G.selected].id !== 'torch' || !G.isNight) return { on: false, intensity: 0, distance: 0 };
+  return { on: true, intensity: 1.4, distance: 14 };
+}
+/* Throttled hint (game time): the player tried to fight with a resource. */
+function resourceHint(slot) {
+  if (G.time - (G.resHintT || -99) < 2.5) return;
+  G.resHintT = G.time;
+  toast(slot.name + ' is a resource, not a weapon — select slot 1, 2 or 3 to fight');
+}
+/* Which weapon mesh the hand shows (null = empty hands). */
+function visibleWeapon() {
+  var id = G.hotbar[G.selected].id;
+  return (id === 'axe' || id === 'spear' || id === 'torch') ? id : null;
+}
+function doSwing() {
+  var p = G.player;
+  if (G.state !== 'playing' || G.paused || p.dead || p.atkCd > 0) return;
+  /* Fix round 7 (user, 1 Dec 2026): resource slots (4 Wood, 5 Stone,
+     6 Coconut) are inventory labels, not weapons — no swing, no damage. */
+  var slot = G.hotbar[G.selected];
+  if (slot.kind !== 'tool') { resourceHint(slot); return; }
+  var w = weaponStats(weaponOfSlot());
+  p.atkCd = w.rate;
+  p.swingT = 0.35; p.swingDur = 0.35;
+  AudioSys.swing();
+  var tx = G.mouse.wx, ty = G.mouse.wy;
+  var aimA = angleTo(p.x, p.y, tx, ty);
+  var node = pickTarget(G.nodes, w.range, aimA);
+  var foe = pickTarget(G.enemies, w.range, aimA);
+  var target = null, tKind = null;
+  if (weaponOfSlot() === 'axe') {
+    if (node && (!foe || node.score <= foe.score)) { target = node.o; tKind = 'node'; }
+    else if (foe) { target = foe.o; tKind = 'foe'; }
+  } else {
+    /* Fix round 7: ONLY the Axe harvests. */
+    if (foe) { target = foe.o; tKind = 'foe'; }
+    else if (node) { axeOnlyHint(); }
+  }
+  if (target) { tx = target.x; ty = target.y; }
+  p.face = angleTo(p.x, p.y, tx, ty);
+  if (tKind === 'node') damageNode(target, G.toolLevel.axe >= 2 ? 2 : 1);
+  else if (tKind === 'foe') damageEnemy(target, w.dmg, p.x, p.y);
+}
+function damageNode(n, dmg) {
+  n.hp -= dmg;
+  var col = n.kind === 'rock' ? '#c9c9cf' : n.kind === 'bush' ? '#7fb53a' : '#c9a86a';
+  burst(n.x, n.y, 14, col, 7, 2.0, 3.5);
+  if (n.kind === 'rock') AudioSys.rockHit(); else AudioSys.chop();
+  if (n.hp > 0) return;
+  n.alive = false;
+  n.respawn = CFG.nodeRespawn[n.kind];
+  var drops = [];
+  if (n.kind === 'palm') drops = ['wood', 'wood', 'wood', 'coconut', 'coconut'];
+  else if (n.kind === 'tree') drops = ['wood', 'wood'];
+  else if (n.kind === 'rock') drops = ['stone', 'stone'];
+  else drops = ['fiber', 'fiber'];
+  for (var i = 0; i < drops.length; i++) spawnPickup(drops[i], n.x, n.y);
+  G.stats.gathered += drops.length;
+  var label = n.kind === 'palm' ? '+3 Wood, +2 Coconut' : n.kind === 'tree' ? '+2 Wood' : n.kind === 'rock' ? '+2 Stone' : '+2 Fiber';
+  addPopup(n.x, n.y, label, '#ffe9b0');
+}
+function damageEnemy(e, dmg, fromX, fromY) {
+  if (e.dead) return;
+  e.hp -= dmg;
+  e.flash = 0.15;
+  burst(e.x, e.y, 12, '#ff5a4e', 8, 2.4, 3);
+  AudioSys.hitFoe();
+  var d = Math.sqrt(dist2(e.x, e.y, fromX, fromY)) || 1;
+  e.x += (e.x - fromX) / d * 0.35; e.y += (e.y - fromY) / d * 0.35;
+  if (e.hp <= 0) killEnemy(e);
+}
+function killEnemy(e) {
+  if (e.dead) return;
+  e.dead = true;
+  G.stats.kills++;
+  burst(e.x, e.y, 10, e.kind === 'crab' ? '#d93a2b' : '#4b3626', 14, 3, 4);
+  AudioSys.foeDie();
+  addPopup(e.x, e.y, e.kind === 'crab' ? 'Crab defeated!' : e.kind === 'boar' ? 'Boar defeated!' : 'Stalker banished!', '#ffd26e');
+  if (e.kind === 'boar') spawnPickup('coconut', e.x, e.y);
+}
+function damagePlayer(dmg, fromX, fromY) {
+  var p = G.player;
+  if (G.shotGod > 0) return;
+  if (p.dead || G.state !== 'playing') return;
+  p.hp -= dmg;
+  G.hurtFlash = 0.5; G.shake = 0.35;
+  AudioSys.hurt();
+  if (fromX !== undefined) {
+    var d = Math.sqrt(dist2(p.x, p.y, fromX, fromY)) || 1;
+    var nx = p.x + (p.x - fromX) / d * 0.5, ny = p.y + (p.y - fromY) / d * 0.5;
+    if (!hitsObstacle(nx, p.y, p.r)) p.x = nx;
+    if (!hitsObstacle(p.x, ny, p.r)) p.y = ny;
+  }
+  if (p.hp <= 0) { p.hp = 0; p.dead = true; gameOver(); }
+}
+
+/* ---------------- 11. Input ---------------- */
+var keys = {};
+/* Fix round 6: Help pauses the game; H is its keyboard twin. */
+function helpOpen() { var ho = document.getElementById('help-overlay'); return !!(ho && ho.classList && !ho.classList.contains('hidden')); }
+function openHelp() {
+  /* Pause menu and Help are mutually exclusive modals. */
+  if (pauseOpen()) closePause();
+  var ho = document.getElementById('help-overlay'); if (ho && ho.classList) ho.classList.remove('hidden'); G.paused = true;
+}
+function closeHelp() { var ho = document.getElementById('help-overlay'); if (ho && ho.classList) ho.classList.add('hidden'); G.paused = false; }
+/* Pause menu (user, 1 Dec 2026): the game had no pause at all — time ran. */
+function pauseOpen() { var po = document.getElementById('pause-overlay'); return !!(po && po.classList && !po.classList.contains('hidden')); }
+function openPause() {
+  if (G.state !== 'playing') return;
+  if (helpOpen()) return;
+  var dc = document.getElementById('demolish-confirm');
+  if (dc && dc.classList && !dc.classList.contains('hidden')) return;
+  var po = document.getElementById('pause-overlay'); if (po && po.classList) po.classList.remove('hidden');
+  G.paused = true;
+}
+function closePause() { var po = document.getElementById('pause-overlay'); if (po && po.classList) po.classList.add('hidden'); G.paused = false; }
+function togglePause() { if (pauseOpen()) closePause(); else openPause(); }
+function refreshPauseMute() { var b = null; try { b = document.getElementById('btn-pause-mute'); } catch (e) { b = null; } if (b) b.textContent = AudioSys.muted ? '🔇 Unmute [M]' : '🔊 Mute [M]'; }
+function armDemolish() {
+  if (G.state !== 'playing' || G.player.dead) return;
+  G.placement = null; G.demolish = true; refreshCraftPanel();
+  toast('Demolish: click one of your buildings (Esc to cancel)');
+}
+function setupInput() {
+  var cv = document.getElementById('game');
+  window.addEventListener('keydown', function (ev) {
+    if (ev.repeat && ev.code !== 'Space') return;
+    keys[ev.code] = true;
+    if (ev.code === 'Escape') {
+      /* Fix round 6 (user, 1 Dec 2026): Esc dismisses ONE layer at a time. */
+      if (pauseOpen()) { closePause(); }
+      else {
+        var dc = document.getElementById('demolish-confirm');
+        if (dc && dc.classList && !dc.classList.contains('hidden')) { hideDemolishConfirm(); }
+        else if (helpOpen()) { closeHelp(); }
+        else if (G.state === 'playing' && (G.placement || G.demolish)) { G.placement = null; G.demolish = false; refreshCraftPanel(); }
+        else if (G.state === 'playing') { openPause(); }
+      }
+      return;
+    }
+    if (ev.code === 'KeyM') AudioSys.toggleMute();
+    /* H toggles Help and P toggles the pause menu; both live OUTSIDE the. */
+    if (ev.code === 'KeyH') { if (helpOpen()) closeHelp(); else if (G.state === 'playing' && !G.paused) openHelp(); }
+    if (ev.code === 'KeyP') { togglePause(); }
+    if (G.state === 'playing' && !G.paused) {
+      if (ev.code === 'Space') { ev.preventDefault(); doSwing(); }
+      if (ev.code === 'KeyE') {
+        /* Final scheme (user, 1 Dec 2026): HOLD E = rotate camera right,. */
+        G.keyET0 = Date.now();
+        G.keyEHold = false;
+        setTimeout(function () { if (keys['KeyE']) G.keyEHold = true; }, 250);
+      }
+      if (ev.code === 'KeyF') tryEat(); /* EAT button's keyboard twin */
+      if (ev.code === 'KeyT') toggleDayNight();
+      if (ev.code === 'KeyV') { var fh = fireHint(); if (fh.show && fh.action) fireHintAction(fh.action); }
+      if (ev.code === 'KeyX') armDemolish();
+      if (ev.code === 'KeyR' && G.placement) {
+        /* Fix round 5: rotate the fence while placing (left/right). */
+        G.placeRot = (G.placeRot ? 0 : Math.PI / 2);
+        renderPlaceHint(); /* refresh the on-ghost hint at once, not on
+          the next 0.1 s HUD tick — the player must see 90° immediately */
+        toast('Fence rotated 90°');
+      }
+      if (ev.code.indexOf('Digit') === 0) {
+        var n = parseInt(ev.code.slice(5), 10);
+        /* Fix round 6 (user, 1 Dec 2026): Shift+1-6 crafting is GONE —. */
+        if (n >= 1 && n <= 6) selectSlot(n - 1);
+      }
+    }
+  });
+  window.addEventListener('keyup', function (ev) {
+    /* Final scheme (user, 1 Dec 2026): E has NO tap action any more — a
+       quick E press does nothing at all; only holding E rotates. */
+    keys[ev.code] = false;
+  });
+  cv.addEventListener('mousemove', function (ev) {
+    var r = cv.getBoundingClientRect();
+    G.mouse.sx = ev.clientX - r.left; G.mouse.sy = ev.clientY - r.top;
+    var w = screenToWorld(G.mouse.sx, G.mouse.sy);
+    G.mouse.wx = w.x; G.mouse.wy = w.y;
+  });
+  cv.addEventListener('mousedown', function (ev) {
+    if (G.state !== 'playing' || G.paused || G.player.dead) return;
+    var r = cv.getBoundingClientRect();
+    G.mouse.sx = ev.clientX - r.left; G.mouse.sy = ev.clientY - r.top;
+    var w = screenToWorld(G.mouse.sx, G.mouse.sy);
+    G.mouse.wx = w.x; G.mouse.wy = w.y;
+    if (ev.button === 0) {
+      if (G.demolish) { tryDemolishAt(); return; }
+      if (G.placement) { tryPlace(); return; }
+      doSwing();
+    } else if (ev.button === 2) selectSlot((G.selected + 1) % 6); /* right-click: next hotbar item (user, 1 Dec 2026) */
+  });
+  cv.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+  cv.addEventListener('wheel', function (ev) {
+    ev.preventDefault();
+    G.cam.zoom = clamp(G.cam.zoom * (ev.deltaY > 0 ? 0.92 : 1.09), 0.7, 1.5);
+  }, { passive: false });
+  window.addEventListener('blur', function () { keys = {}; });
+}
+function toggleDayNight() {
+  if (G.isNight) { G.cycleT = 0; G.isNight = false; }
+  else { G.cycleT = 0; G.isNight = true; }
+  G.coldTimer = 0;
+  AudioSys.dayNight(G.isNight);
+  toast(G.isNight ? 'Night falls — stay near fire!' : 'Dawn breaks — Day ' + G.day);
+}
+
+/* ---- 12. Foes: spawn + AI ---- */
+function spawnEnemy(kind, sx, sy) {
+  var foe = { kind: kind, x: sx, y: sy, state: 'wander', tx: sx, ty: sy, t: 1 + G.rng() * 2,
+    atkCd: 0, flash: 0, dead: false, flip: 1, dashT: 0, dashX: 0, dashY: 0, mesh: null };
+  var st = { crab: [CFG.crabHp, 1.6, .38], boar: [CFG.boarHp, 2.2, .5], stalker: [CFG.stalkerHp, 2.9, .45] }[kind];
+  foe.hp = foe.maxHp = st[0]; foe.speed = st[1]; foe.r = st[2];
+  G.enemies.push(foe);
+  burst(sx, sy, 8, '#888888', 6, 1.4, 2);
+  return foe;
+}
+function randomSpawnPoint(kind) {
+  for (var att = 0; att < 40; att++) {
+    var sx = 2 + G.rng() * (CFG.worldW - 4), sy = 2 + G.rng() * (CFG.worldH - 4);
+    var ground = tileAt(sx, sy);
+    var land = kind === 'crab' ? ground === T.SAND : ground === T.GRASS || ground === T.FOREST || ground === T.DESERT || ground === T.SNOW;
+    if (!land) continue;
+    if (dist2(sx, sy, G.player.x, G.player.y) < 144) continue;
+    return { x: sx, y: sy };
+  }
+  return null;
+}
+function nearSpawnPoint(kind, minD, maxD) {
+  for (var att = 0; att < 40; att++) {
+    var bearing = G.rng() * TAU, radius = minD + G.rng() * (maxD - minD);
+    var sx = G.player.x + Math.cos(bearing) * radius, sy = G.player.y + Math.sin(bearing) * radius;
+    if (sx < 2 || sy < 2 || sx > CFG.worldW - 2 || sy > CFG.worldH - 2) continue;
+    var ground = tileAt(sx, sy);
+    var land = kind === 'crab' ? ground === T.SAND : ground === T.GRASS || ground === T.FOREST || ground === T.DESERT || ground === T.SNOW;
+    if (!land) continue;
+    return { x: sx, y: sy };
+  }
+  return randomSpawnPoint(kind);
+}
+function spawnDirector(step) {
+  G.spawnT -= step;
+  if (G.spawnT > 0) return;
+  G.spawnT = 2;
+  var target = { crab: 3, boar: G.isNight ? 3 : 2, stalker: G.isNight ? 3 : 0 };
+  var alive = { crab: 0, boar: 0, stalker: 0 };
+  for (var k = 0; k < G.enemies.length; k++) if (!G.enemies[k].dead) alive[G.enemies[k].kind]++;
+  var breeds = ['crab', 'boar', 'stalker'];
+  for (var bi = 0; bi < breeds.length; bi++) {
+    if (alive[breeds[bi]] < target[breeds[bi]]) {
+      var spot = randomSpawnPoint(breeds[bi]);
+      if (spot) spawnEnemy(breeds[bi], spot.x, spot.y);
+      break;
+    }
+  }
+}
+function nearestLitCampfire(wx, wy, reach) {
+  var found = null, bestD2 = reach * reach;
+  for (var k = 0; k < G.structures.length; k++) {
+    var st = G.structures[k];
+    if (st.kind !== 'campfire' || st.burn <= 0) continue;
+    var dd = dist2(wx, wy, st.x, st.y);
+    if (dd < bestD2) { bestD2 = dd; found = st; }
+  }
+  return found;
+}
+function updateEnemy(foe, step) {
+  if (foe.dead) return;
+  if (foe.flash > 0) foe.flash -= step;
+  var hero = G.player;
+  var heroDist = Math.sqrt(dist2(foe.x, foe.y, hero.x, hero.y));
+  var aggroRange = foe.kind === 'crab' ? 7 : foe.kind === 'boar' ? 8.5 : 14;
+  var strikeRange = foe.kind === 'crab' ? 1.0 : foe.kind === 'boar' ? 1.15 : 1.05;
+  var hitDmg = foe.kind === 'crab' ? CFG.crabDmg : foe.kind === 'boar' ? CFG.boarDmg : CFG.stalkerDmg;
+  if (foe.kind === 'stalker') {
+    if (!G.isNight) { foe.hp -= 25 * step; if (foe.hp <= 0) { killEnemy(foe); return; } }
+    var nearFire = nearestLitCampfire(foe.x, foe.y, 4.5);
+    if (nearFire) {
+      var fleeAngle = angleTo(nearFire.x, nearFire.y, foe.x, foe.y);
+      var slid = moveCircle(foe.x, foe.y, Math.cos(fleeAngle) * foe.speed * 0.7 * step, Math.sin(fleeAngle) * foe.speed * 0.7 * step, foe.r);
+      foe.x = slid.x; foe.y = slid.y;
+      return;
+    }
+  }
+  if (foe.atkCd > 0) foe.atkCd -= step;
+  if (foe.state === 'charge-windup') {
+    foe.t -= step;
+    if (foe.t <= 0) { foe.state = 'charge'; foe.dashT = 0.55;
+      var head = angleTo(foe.x, foe.y, hero.x, hero.y);
+      foe.dashX = Math.cos(head); foe.dashY = Math.sin(head); AudioSys.noise(0.15, 600, 0.2); }
+    return;
+  }
+  if (foe.state === 'charge') {
+    foe.dashT -= step;
+    var dashSlide = moveCircle(foe.x, foe.y, foe.dashX * 6 * step, foe.dashY * 6 * step, foe.r);
+    foe.x = dashSlide.x; foe.y = dashSlide.y;
+    if (heroDist < 1.2 && foe.atkCd <= 0) { foe.atkCd = 1.3; damagePlayer(hitDmg, foe.x, foe.y); }
+    if (foe.dashT <= 0) foe.state = 'chase';
+    return;
+  }
+  var hunting = !hero.dead && heroDist < aggroRange;
+  if (hunting) {
+    foe.state = 'chase';
+    if (foe.kind === 'boar' && heroDist > 3 && heroDist < 6.5 && G.rng() < step * 0.5) {
+      foe.state = 'charge-windup'; foe.t = 0.7; return;
+    }
+    if (heroDist <= strikeRange) { if (foe.atkCd <= 0) { foe.atkCd = foe.kind === 'crab' ? 1.1 : foe.kind === 'boar' ? 1.3 : 1.0; damagePlayer(hitDmg, foe.x, foe.y); }
+      return; }
+    var head2 = angleTo(foe.x, foe.y, hero.x, hero.y);
+    foe.flip = Math.cos(head2) < 0 ? -1 : 1;
+    var walked = moveCircle(foe.x, foe.y, Math.cos(head2) * foe.speed * step, Math.sin(head2) * foe.speed * step, foe.r);
+    if (walked.x === foe.x && walked.y === foe.y) {
+      var spikes = nearestSpikes(foe.x, foe.y, 1.6);
+      if (spikes && foe.atkCd <= 0) {
+        foe.atkCd = 1.0; spikes.hp -= 5;
+        burst(spikes.x, spikes.y, 8, '#c9a86a', 5, 1.6, 2);
+        AudioSys.rockHit();
+        if (spikes.hp <= 0) { spikes.broken = true; addPopup(spikes.x, spikes.y, 'Spike Wall destroyed!', '#ff8a7a'); }
+      }
+    }
+    foe.x = walked.x; foe.y = walked.y;
+    return;
+  }
+  foe.state = 'wander';
+  foe.t -= step;
+  if (foe.t <= 0) { foe.t = 2 + G.rng() * 3; var wanderAngle = G.rng() * TAU;
+    foe.tx = clamp(foe.x + Math.cos(wanderAngle) * 4, 2, CFG.worldW - 3);
+    foe.ty = clamp(foe.y + Math.sin(wanderAngle) * 4, 2, CFG.worldH - 3); }
+  var targetDist = Math.sqrt(dist2(foe.x, foe.y, foe.tx, foe.ty));
+  if (targetDist > 0.4) { var head3 = angleTo(foe.x, foe.y, foe.tx, foe.ty);
+    foe.flip = Math.cos(head3) < 0 ? -1 : 1;
+    var wanderSlide = moveCircle(foe.x, foe.y, Math.cos(head3) * foe.speed * 0.45 * step, Math.sin(head3) * foe.speed * 0.45 * step, foe.r);
+    foe.x = wanderSlide.x; foe.y = wanderSlide.y; }
+}
+function nearestSpikes(wx, wy, reach) {
+  var found = null, bestD2 = reach * reach;
+  for (var k = 0; k < G.structures.length; k++) {
+    var st = G.structures[k];
+    if (st.kind !== 'spikes' || st.broken) continue;
+    var dd = dist2(wx, wy, st.x, st.y);
+    if (dd < bestD2) { bestD2 = dd; found = st; }
+  }
+  return found;
+}
+
+/* ---- 13. Per-frame update ---- */
+function updatePlayer(dt) {
+  var hero = G.player;
+  if (hero.dead) return;
+  var camAngle = G.cam.angle;
+  var fwdX = -Math.cos(camAngle), fwdY = -Math.sin(camAngle);
+  var rightX = Math.sin(camAngle), rightY = -Math.cos(camAngle);
+  var wishX = 0, wishY = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) { wishX += fwdX; wishY += fwdY; }
+  if (keys['KeyS'] || keys['ArrowDown']) { wishX -= fwdX; wishY -= fwdY; }
+  if (keys['KeyD'] || keys['ArrowRight']) { wishX += rightX; wishY += rightY; }
+  if (keys['KeyA'] || keys['ArrowLeft']) { wishX -= rightX; wishY -= rightY; }
+  var wishLen = Math.sqrt(wishX * wishX + wishY * wishY);
+  hero.moving = wishLen > 0;
+  hero.sprinting = hero.moving && (keys['ShiftLeft'] || keys['ShiftRight']) && hero.hunger > 0;
+  if (wishLen > 0) {
+    wishX /= wishLen; wishY /= wishLen;
+    var pace = hero.sprinting ? CFG.sprintSpeed : CFG.walkSpeed;
+    var slid = moveCircle(hero.x, hero.y, wishX * pace * dt, wishY * pace * dt, hero.r);
+    hero.x = slid.x; hero.y = slid.y;
+    hero.moveFace = Math.atan2(wishY, wishX);
+    hero.face = hero.moveFace;
+    hero.walkPhase += dt * pace * 2.4;
+    hero.speed = pace;
+  } else hero.speed = 0;
+  if (hero.atkCd > 0) hero.atkCd -= dt;
+  if (hero.swingT > 0) hero.swingT -= dt;
+}
+function isWarm() {
+  var hero = G.player;
+  if (nearestLitCampfire(hero.x, hero.y, CFG.campfireWarm)) return true;
+  for (var k = 0; k < G.structures.length; k++) {
+    var st = G.structures[k];
+    if (st.kind === 'shelter' && dist2(hero.x, hero.y, st.x, st.y) < CFG.shelterWarm * CFG.shelterWarm + 1) return true;
+  }
+  return false;
+}
+function updateSurvival(dt) {
+  var hero = G.player;
+  if (hero.dead) return;
+  hero.hunger = Math.max(0, hero.hunger - (hero.sprinting ? CFG.hungerDrainSprint : CFG.hungerDrain) * dt);
+  if (hero.hunger <= 0) { hero.hp -= CFG.starveDps * dt; showWarn('Starving! Click EAT or press F'); }
+  else if (hero.hunger < 35) showWarn(hungerWarnText(hero.hunger, G.inv.coconut));
+  else if (hero.hunger > CFG.regenHungerAbove && hero.hp < 100) hero.hp = Math.min(100, hero.hp + CFG.regenRate * dt);
+  var fire = nearestLitCampfire(hero.x, hero.y, CFG.campfireWarm);
+  if (fire && hero.hunger > 50) hero.hp = Math.min(100, hero.hp + 1.0 * dt);
+  var shelterNear = false;
+  for (var k = 0; k < G.structures.length; k++) {
+    var st = G.structures[k];
+    if (st.kind === 'shelter' && dist2(hero.x, hero.y, st.x, st.y) < CFG.shelterWarm * CFG.shelterWarm + 1) shelterNear = true;
+  }
+  if (shelterNear) hero.hp = Math.min(100, hero.hp + 2.0 * dt);
+  if (G.isNight && !isWarm()) {
+    G.coldTimer = G.coldTimer + dt;
+    if (G.coldTimer > CFG.coldGrace) { hero.hp -= CFG.coldDps * dt;
+      showWarn('Freezing! Get near a campfire or shelter'); }
+  } else G.coldTimer = 0;
+  if (hero.hp <= 0) { hero.hp = 0; hero.dead = true; gameOver(); }
+}
+function updateDayNight(dt) {
+  G.cycleT = G.cycleT + dt;
+  if (!G.isNight) {
+    if (G.cycleT >= CFG.dayLen - 10 && G.cycleT - dt < CFG.dayLen - 10) toast('Night is coming — build a fire!');
+    if (G.cycleT >= CFG.dayLen) { G.cycleT = 0; G.isNight = true; AudioSys.dayNight(true);
+      toast('Night ' + G.day + ' falls — stay near fire!'); }
+  } else {
+    if (G.cycleT >= CFG.nightLen) { G.cycleT = 0; G.isNight = false; G.day = G.day + 1; AudioSys.dayNight(false);
+      if (G.day >= CFG.winDay) { victory(); return; }
+      toast('Day ' + G.day + ' — rescue comes at dawn of Day ' + CFG.winDay); }
+  }
+  if (G.isNight) G.dayPhase = G.cycleT / CFG.nightLen;
+  else G.dayPhase = G.cycleT / CFG.dayLen;
+}
+function update(step) {
+  if (G.paused) return;
+  G.time += step;
+  if (G.shotGod > 0) G.shotGod -= step;
+  if (keys['KeyQ']) G.cam.angle += 0.9 * step;
+  if (keys['KeyE'] && G.keyEHold) G.cam.angle -= 0.9 * step;
+  if (G.state !== 'playing') return;
+  updateDayNight(step);
+  updatePlayer(step);
+  updateSurvival(step);
+  for (var ni = 0; ni < G.nodes.length; ni++) {
+    var node = G.nodes[ni];
+    if (node.alive) continue;
+    node.respawn -= step;
+    if (node.respawn <= 0) { node.alive = true; node.hp = node.maxHp; }
+  }
+  for (var fi = 0; fi < G.structures.length; fi++) {
+    var fire = G.structures[fi];
+    if (fire.kind !== 'campfire' || fire.burn <= 0) continue;
+    fire.burn -= step;
+    if (G.rng() < step * 6) {
+      G.parts.push({ x: fire.x + (G.rng() - 0.5) * 0.4, y: fire.y + (G.rng() - 0.5) * 0.4, z: 16,
+        vx: (G.rng() - 0.5) * 0.4, vy: (G.rng() - 0.5) * 0.4, vz: 3.5, life: 0, max: 1.6,
+        color: 'rgba(120,120,130,0.5)', size: 2.5 + G.rng() * 2, grav: -1 });
+    }
+    if (fire.burn <= 0) addPopup(fire.x, fire.y, 'Campfire is out! (2 Fiber to rekindle)', '#ff8a7a');
+    else if (dist2(fire.x, fire.y, G.player.x, G.player.y) < 64) AudioSys.crackle();
+  }
+  for (var bi = G.structures.length - 1; bi >= 0; bi--) if (G.structures[bi].broken) { removeObjMesh(G.structures[bi]); G.structures.splice(bi, 1); }
+  spawnDirector(step);
+  for (var ei = 0; ei < G.enemies.length; ei++) updateEnemy(G.enemies[ei], step);
+  for (var di = G.enemies.length - 1; di >= 0; di--) if (G.enemies[di].dead) { removeObjMesh(G.enemies[di]); G.enemies.splice(di, 1); }
+  for (var ai = 0; ai < G.enemies.length; ai++) {
+    for (var ci = ai + 1; ci < G.enemies.length; ci++) {
+      var foeA = G.enemies[ai], foeB = G.enemies[ci];
+      var gap2 = dist2(foeA.x, foeA.y, foeB.x, foeB.y), minGap = (foeA.r + foeB.r) * (foeA.r + foeB.r);
+      if (gap2 < minGap && gap2 > 0.0001) {
+        var gap = Math.sqrt(gap2), shove = (Math.sqrt(minGap) - gap) / 2;
+        var ux = (foeB.x - foeA.x) / gap, uy = (foeB.y - foeA.y) / gap;
+        foeA.x -= ux * shove; foeA.y -= uy * shove; foeB.x += ux * shove; foeB.y += uy * shove;
+      }
+    }
+    var spikes = nearestSpikes(G.enemies[ai].x, G.enemies[ai].y, 0.95);
+    if (spikes && G.enemies[ai].atkCd <= 0) {
+      G.enemies[ai].atkCd = 1.0;
+      damageEnemy(G.enemies[ai], CFG.spikeDmg, spikes.x, spikes.y);
+      addPopup(spikes.x, spikes.y, 'Spikes!', '#ffd26e');
+    }
+  }
+  var hero = G.player;
+  for (var pki = G.pickups.length - 1; pki >= 0; pki--) {
+    var drop = G.pickups[pki];
+    drop.t += step;
+    var heroDist = Math.sqrt(dist2(drop.x, drop.y, hero.x, hero.y));
+    if (!hero.dead && heroDist < 1.7) {
+      drop.vx += (hero.x - drop.x) / heroDist * 14 * step; drop.vy += (hero.y - drop.y) / heroDist * 14 * step;
+    }
+    drop.x += drop.vx * step; drop.y += drop.vy * step;
+    drop.vx *= 0.92; drop.vy *= 0.92;
+    if (heroDist < 0.6 && !hero.dead) {
+      G.inv[drop.kind] = (G.inv[drop.kind] || 0) + 1;
+      G.stats.gathered++;
+      AudioSys.pickup();
+      addPopup(hero.x, hero.y, '+1 ' + drop.kind.charAt(0).toUpperCase() + drop.kind.slice(1), '#ffe9b0');
+      removeObjMesh(drop); G.pickups.splice(pki, 1);
+      updateHotbar(); refreshCraftPanel();
+    }
+  }
+  for (var pti = G.parts.length - 1; pti >= 0; pti--) {
+    var mote = G.parts[pti];
+    mote.life += step;
+    mote.x += mote.vx * step; mote.y += mote.vy * step; mote.z += mote.vz * step;
+    mote.vz -= (mote.grav || 9) * step;
+    if (mote.z < 0) { mote.z = 0; mote.vz *= -0.3; }
+    if (mote.life >= mote.max) G.parts.splice(pti, 1);
+  }
+  for (var upi = G.popups.length - 1; upi >= 0; upi--) {
+    G.popups[upi].life += step;
+    if (G.popups[upi].life > 1.4) G.popups.splice(upi, 1);
+  }
+  if (G.shake > 0) G.shake -= step;
+  if (G.hurtFlash > 0) G.hurtFlash -= step;
+  G.chirpT -= step;
+  if (G.chirpT <= 0) {
+    G.chirpT = 5 + G.rng() * 9;
+    if (!G.isNight) AudioSys.chirp();
+  }
+  var ease = 1 - Math.pow(0.001, step);
+  G.cam.x += (hero.x - G.cam.x) * ease;
+  G.cam.y += (hero.y - G.cam.y) * ease;
+}
+
+/* ---------------- 14. Win / lose / start ---------------- */
+function statsLine() {
+  /* Critic round-2 P2-6: short labels so the whole line fits one row
+     of the Win / Game Over card (was wrapping on "Enemies defeated"). */
+  return 'Days: ' + (G.day - 1) + ' &nbsp;&bull;&nbsp; Gathered: ' + G.stats.gathered +
+    ' &nbsp;&bull;&nbsp; Crafted: ' + G.stats.crafted + ' &nbsp;&bull;&nbsp; Built: ' + G.stats.built +
+    ' &nbsp;&bull;&nbsp; Foes: ' + G.stats.kills;
+}
+function gameOver() {
+  G.state = 'over';
+  document.getElementById('over-stats').innerHTML = statsLine();
+  document.getElementById('over-overlay').classList.remove('hidden');
+}
+function victory() {
+  G.state = 'win';
+  document.getElementById('win-stats').innerHTML = statsLine();
+  document.getElementById('win-overlay').classList.remove('hidden');
+}
+function startGame(seed) {
+  genWorld(seed === undefined ? (Math.random() * 1000000) | 0 : seed);
+  G.state = 'playing';
+  G.paused = false;
+  document.getElementById('start-overlay').classList.add('hidden');
+  document.getElementById('pause-overlay').classList.add('hidden');
+  document.getElementById('over-overlay').classList.add('hidden');
+  document.getElementById('win-overlay').classList.add('hidden');
+  AudioSys.init();
+  G.cam.x = G.player.x; G.cam.y = G.player.y;
+  G.cam.angle = Math.PI / 4;
+  var c1 = nearSpawnPoint('crab', 9, 12); if (c1) spawnEnemy('crab', c1.x, c1.y);
+  var c2 = nearSpawnPoint('crab', 9, 12); if (c2) spawnEnemy('crab', c2.x, c2.y);
+  var b1 = nearSpawnPoint('boar', 9, 12); if (b1) spawnEnemy('boar', b1.x, b1.y);
+  buildHotbar(); refreshCraftPanel(); updateHud();
+  if (HAS_3D) buildWorld3D();
+  toast('Day 1 — gather wood and stone, build a campfire before night!');
+}
+
+/* ---------------- 15. 3D scene + rendering ---------------- */
+function lightingParams() {
+  var nf;
+  if (!G.isNight) nf = G.dayPhase > 0.8 ? (G.dayPhase - 0.8) / 0.2 * 0.3 : 0;
+  else nf = 0.55 + 0.2 * Math.sin(G.dayPhase * Math.PI);
+  /* Night is genuinely dark now (critic P1-2): moonlight is only a dim. */
+  var sunI = G.isNight ? 0.07 : lerp(1.15, 0.85, nf);
+  var hemiI = G.isNight ? 0.05 : lerp(0.55, 0.45, nf);
+  return {
+    nf: nf,
+    sunI: sunI,
+    hemiI: hemiI,
+    sunAz: G.isNight ? 3.6 : G.dayPhase * Math.PI,
+    sky: nf < 0.05 ? 0x87ceeb : 0x0a1428,
+    fogNear: 45, fogFar: 105
+  };
+}
+/* Fatal full-screen error when 3D cannot start (THREE missing or WebGL. */
+function showFatalOverlay(title, msg, sub) {
+  if (typeof console !== 'undefined' && console.error) console.error('[Castaway3D] FATAL: ' + title + ' — ' + msg);
+  if (typeof document === 'undefined') return;
+  var ov = document.getElementById('fatal-overlay');
+  if (!ov) return;
+  var t = document.getElementById('fatal-title');
+  var m = document.getElementById('fatal-msg');
+  var s = document.getElementById('fatal-sub');
+  if (t) t.textContent = title;
+  if (m) m.textContent = msg;
+  if (s) s.textContent = sub || '';
+  if (ov.classList) ov.classList.remove('hidden');
+}
+function initThree() {
+  if (!HAS_3D || renderer) return;
+  initTextures();
+  var cv = document.getElementById('game');
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+  } catch (err) {
+    renderer = null;
+    HAS_3D = false;
+    if (typeof console !== 'undefined' && console.error) console.error('[Castaway3D] WebGLRenderer failed: ' + (err && err.message ? err.message : err));
+    showFatalOverlay('WEBGL NOT ACTIVE',
+      'WebGL is not active in this browser — try the latest Chrome, check chrome://gpu, or update your graphics driver.',
+      'Check chrome://gpu for details.');
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87ceeb);
+  scene.fog = new THREE.Fog(0x87ceeb, 45, 105);
+  camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 300);
+  sunLight = new THREE.DirectionalLight(0xfff2d0, 1.15);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(1024, 1024);
+  sunLight.shadow.camera.left = -30; sunLight.shadow.camera.right = 30;
+  sunLight.shadow.camera.top = 30; sunLight.shadow.camera.bottom = -30;
+  sunLight.shadow.camera.near = 1; sunLight.shadow.camera.far = 90;
+  sunLight.shadow.bias = -0.0006;
+  scene.add(sunLight); scene.add(sunLight.target);
+  hemiLight = new THREE.HemisphereLight(0xbfe3ff, 0x3a5f2a, 0.55);
+  scene.add(hemiLight);
+  for (var i = 0; i < 3; i++) {
+    var pl = new THREE.PointLight(0xff9a2a, 0, 14, 2);
+    scene.add(pl);
+    fireLights.push(pl);
+  }
+  raycaster = new THREE.Raycaster();
+  projV = new THREE.Vector3();
+  partPos = new Float32Array(240 * 3);
+  partCol = new Float32Array(240 * 3);
+  var pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', new THREE.BufferAttribute(partPos, 3));
+  pg.setAttribute('color', new THREE.BufferAttribute(partCol, 3));
+  partPoints = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.14, vertexColors: true, transparent: true, opacity: 0.95 }));
+  partPoints.frustumCulled = false;
+  scene.add(partPoints);
+  var starGeo = new THREE.BufferGeometry();
+  var sp = new Float32Array(140 * 3), sr = mulberry32(99);
+  for (var s = 0; s < 140; s++) {
+    var a = sr() * TAU, e = 0.25 + sr() * 1.1, rr = 120;
+    sp[s * 3] = 30 + Math.cos(a) * Math.cos(e) * rr;
+    sp[s * 3 + 1] = Math.sin(e) * rr * 0.6 + 8;
+    sp[s * 3 + 2] = 30 + Math.sin(a) * Math.cos(e) * rr;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  starPoints = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.4, transparent: true, opacity: 0 }));
+  starPoints.frustumCulled = false;
+  scene.add(starPoints);
+  ghostRing = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 24),
+    new THREE.MeshBasicMaterial({ color: 0x50ff78, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+  ghostRing.rotation.x = -Math.PI / 2;
+  ghostRing.visible = false;
+  scene.add(ghostRing);
+  resize();
+}
+function disposeGroup(g) {
+  if (!g) return;
+  g.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
+}
+/* One merged mesh of foam quads on the shoreline tiles: each quad is. */
+function buildFoamMesh() {
+  if (!HAS_3D || !G.shoreTiles || !G.shoreTiles.length) return null;
+  var n = G.shoreTiles.length;
+  var pos = new Float32Array(n * 12), uv = new Float32Array(n * 8), idx = new Uint32Array(n * 6);
+  var r = mulberry32(99);
+  for (var i = 0; i < n; i++) {
+    var cx = G.shoreTiles[i][0] + 0.5, cz = G.shoreTiles[i][1] + 0.5;
+    var s = 0.55 + r() * 0.4, a = r() * TAU, ca = Math.cos(a), sa = Math.sin(a);
+    var o = i * 12, u = i * 8, k = i * 6, v = i * 4;
+    var corners = [[-s, -s], [s, -s], [s, s], [-s, s]];
+    for (var c = 0; c < 4; c++) {
+      var lx = corners[c][0], lz = corners[c][1];
+      pos[o + c * 3] = cx + lx * ca - lz * sa;
+      pos[o + c * 3 + 1] = 0.1;
+      pos[o + c * 3 + 2] = cz + lx * sa + lz * ca;
+    }
+    uv[u] = 0; uv[u + 1] = 0; uv[u + 2] = 1; uv[u + 3] = 0; uv[u + 4] = 1; uv[u + 5] = 1; uv[u + 6] = 0; uv[u + 7] = 1;
+    idx[k] = v; idx[k + 1] = v + 1; idx[k + 2] = v + 2; idx[k + 3] = v; idx[k + 4] = v + 2; idx[k + 5] = v + 3;
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: TEX.foam, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
+  m.renderOrder = 2;
+  return m;
+}
+function buildWorld3D() {
+  if (!HAS_3D) return;
+  initThree();
+  if (worldGroup) { scene.remove(worldGroup); disposeGroup(worldGroup); }
+  worldGroup = new THREE.Group();
+  scene.add(worldGroup);
+  var td = G.terrain;
+  var tg = new THREE.BufferGeometry();
+  tg.setAttribute('position', new THREE.BufferAttribute(td.pos, 3));
+  tg.setAttribute('color', new THREE.BufferAttribute(td.col, 3));
+  tg.setIndex(new THREE.BufferAttribute(td.idx, 1));
+  tg.computeVertexNormals();
+  var tm = new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.detail, roughness: 1, metalness: 0, flatShading: true });
+  terrainMesh = new THREE.Mesh(tg, tm);
+  terrainMesh.receiveShadow = true;
+  worldGroup.add(terrainMesh);
+  var oc = new THREE.Mesh(new THREE.PlaneGeometry(240, 240, CFG.oceanSeg, CFG.oceanSeg),
+    new THREE.MeshStandardMaterial({ color: 0x2fb3c9, map: TEX.water, transparent: true, opacity: 0.88, roughness: 0.18, metalness: 0.05 }));
+  oc.rotation.x = -Math.PI / 2;
+  oc.position.set(30, -0.08, 30);
+  oc.receiveShadow = true;
+  oceanMesh = oc;
+  oceanGeo = oc.geometry;
+  oceanBase = oceanGeo.attributes.position.array.slice();
+  worldGroup.add(oc);
+  foamMesh = buildFoamMesh();
+  if (foamMesh) worldGroup.add(foamMesh);
+  if (G.pondTiles && G.pondTiles.length) {
+    var pq = new Float32Array(G.pondTiles.length * 12), pi = new Uint32Array(G.pondTiles.length * 6);
+    for (var i = 0; i < G.pondTiles.length; i++) {
+      var px = G.pondTiles[i][0], py = G.pondTiles[i][1], o = i * 12;
+      pq[o] = px; pq[o + 1] = 0.12; pq[o + 2] = py;
+      pq[o + 3] = px + 1; pq[o + 4] = 0.12; pq[o + 5] = py;
+      pq[o + 6] = px + 1; pq[o + 7] = 0.12; pq[o + 8] = py + 1;
+      pq[o + 9] = px; pq[o + 10] = 0.12; pq[o + 11] = py + 1;
+      var io = i * 6, v = i * 4;
+      pi[io] = v; pi[io + 1] = v + 1; pi[io + 2] = v + 2; pi[io + 3] = v; pi[io + 4] = v + 2; pi[io + 5] = v + 3;
+    }
+    var pg2 = new THREE.BufferGeometry();
+    pg2.setAttribute('position', new THREE.BufferAttribute(pq, 3));
+    pg2.setIndex(new THREE.BufferAttribute(pi, 1));
+    pg2.computeVertexNormals();
+    pondMesh = new THREE.Mesh(pg2, new THREE.MeshStandardMaterial({ color: 0x46b5d8, map: TEX.water, transparent: true, opacity: 0.85, roughness: 0.15 }));
+    worldGroup.add(pondMesh);
+  }
+  for (var n = 0; n < G.nodes.length; n++) {
+    var node = G.nodes[n], gm;
+    if (node.kind === 'palm') gm = buildPalm(node.size, node.shade);
+    else if (node.kind === 'tree') gm = buildTree(node.size, node.shade);
+    else if (node.kind === 'rock') gm = buildRockNode(node.size, node.shade);
+    else gm = buildBush(node.size, node.shade);
+    gm.position.set(node.x, terrainH(node.x, node.y), node.y);
+    gm.rotation.y = node.sway;
+    node.mesh = gm;
+    worldGroup.add(gm);
+  }
+  for (var d = 0; d < G.decors.length; d++) {
+    var dec = G.decors[d], dm;
+    if (dec.kind === 'wreck') { dm = buildWreck(); dm.position.set(dec.x, terrainH(dec.x, dec.y), dec.y); dm.rotation.y = -0.5; }
+    else { dm = buildCave(dec.h || 26); dm.position.set(dec.x, terrainH(dec.x, dec.y) - 0.1, dec.y - 0.4); /* mouth faces south (+z), toward the player */ }
+    dec.mesh = dm;
+    worldGroup.add(dm);
+  }
+  var pc = buildCharacter(G.gender);
+  playerMesh = pc.group;
+  playerParts = pc;
+  worldGroup.add(playerMesh);
+  syncAllMeshes(true);
+}
+function syncNodeMesh(n) {
+  if (!n.mesh) return;
+  n.mesh.position.set(n.x, terrainH(n.x, n.y), n.y);
+  var top = n.mesh.children;
+  for (var i = 0; i < top.length; i++) {
+    var ch = top[i];
+    if (ch === n.mesh.userData.stump) continue;
+    ch.visible = n.alive;
+  }
+  /* Fix round 6 (user, 1 Dec 2026): a harvested node must VANISH entirely. */
+  if (n.mesh.userData.stump) n.mesh.userData.stump.visible = false;
+  if (n.alive && (n.kind === 'palm' || n.kind === 'tree')) {
+    n.mesh.rotation.z = Math.sin(G.time * 0.7 + n.sway) * 0.02;
+  }
+}
+/* Audit-inv: enemy walk cycle (pure helpers, harness-testable). */
+function legSwingAngle(phase, legIndex) { return Math.sin(phase + (legIndex % 2 ? Math.PI : 0)) * 0.45; }
+/* Boar trot (user, 1 Dec 2026): diagonal pairs move together — front-left. */
+function boarLegAngle(phase, legIndex) { return Math.sin(phase + ((legIndex === 1 || legIndex === 2) ? Math.PI : 0)) * 0.5; }
+function advanceWalkPhase(phase, moved) { return phase + moved * 6; }
+function syncEnemyMesh(e) {
+  if (!e.mesh) {
+    e.mesh = e.kind === 'crab' ? buildCrab() : e.kind === 'boar' ? buildBoar() : buildStalker();
+    e.mesh.userData.enemyKind = e.kind;
+    worldGroup.add(e.mesh);
+  }
+  e.mesh.position.set(e.x, terrainH(e.x, e.y) + (e.kind === 'stalker' ? 0.12 + Math.sin(G.time * 2.2 + e.x * 4) * 0.08 : 0), e.y);
+  var p = G.player;
+  if (e.state === 'chase' && p) e.mesh.rotation.y = Math.atan2(p.x - e.x, p.y - e.y);
+  else e.mesh.rotation.y = e.flip < 0 ? Math.PI : 0;
+  if (e.kind === 'boar' && e.state === 'charge') e.mesh.position.y += Math.abs(Math.sin(G.time * 14)) * 0.06;
+  /* Walk cycle: advance the phase from REAL movement so legs only swing
+     while the enemy actually moves — no moonwalking in place. */
+  if (e._px === undefined) { e._px = e.x; e._py = e.y; e.walkPhase = 0; }
+  var moved = Math.sqrt((e.x - e._px) * (e.x - e._px) + (e.y - e._py) * (e.y - e._py));
+  e._px = e.x; e._py = e.y;
+  if (moved > 0.0005) e.walkPhase = advanceWalkPhase(e.walkPhase, moved);
+  var legs = e.mesh.userData.legs;
+  if (legs) {
+    for (var li = 0; li < legs.length; li++) {
+      /* Boars trot on diagonal pairs; crabs scuttle alternating sides. */
+      var target = moved > 0.0005 ? (e.kind === 'boar' ? boarLegAngle(e.walkPhase, li) : legSwingAngle(e.walkPhase, li)) : 0;
+      legs[li].rotation.x += (target - legs[li].rotation.x) * (moved > 0.0005 ? 1 : 0.2);
+    }
+  }
+  /* A boar must WALK, not glide (user, 1 Dec 2026): body bobs on the trot. */
+  if (e.kind === 'boar') {
+    if (moved > 0.0005) {
+      e.mesh.position.y += Math.abs(Math.sin(e.walkPhase)) * 0.05;
+      e.mesh.rotation.x = Math.sin(e.walkPhase) * 0.03;
+    } else e.mesh.rotation.x *= 0.8;
+  } else if (e.kind === 'crab' && moved > 0.0005) {
+    e.mesh.position.y += Math.abs(Math.sin(e.walkPhase)) * 0.02;
+  }
+  var arms = e.mesh.userData.arms;
+  if (arms) { arms[0].rotation.x = Math.sin(G.time * 2.2) * 0.25; arms[1].rotation.x = -Math.sin(G.time * 2.2) * 0.25; }
+  if (e.mesh.userData.robe) e.mesh.userData.robe.rotation.z = Math.sin(G.time * 2.2) * 0.05;
+}
+function syncStructureMesh(s) {
+  if (!s.mesh) {
+    s.mesh = buildStructureMesh(s.kind);
+    s.mesh.userData.structureKind = s.kind;
+    worldGroup.add(s.mesh);
+  }
+  s.mesh.position.set(s.x, terrainH(s.x, s.y), s.y);
+  /* Fix round 5: a placed wall keeps its rotation. */
+  s.mesh.rotation.y = s.rot || 0;
+  if (s.kind === 'campfire') {
+    var lit = s.burn > 0;
+    s.mesh.userData.flame.visible = lit;
+    s.mesh.userData.flame2.visible = lit;
+    if (lit) {
+      var f = 1 + Math.sin(G.time * 9 + s.x) * 0.18;
+      s.mesh.userData.flame.scale.set(f, 1 + Math.sin(G.time * 11) * 0.22, f);
+      s.mesh.userData.flame2.scale.set(f, 1 + Math.sin(G.time * 13) * 0.25, f);
+    }
+  }
+}
+function syncPlayerMesh() {
+  if (!playerMesh || !G.player) return;
+  var p = G.player, pp = playerParts;
+  playerMesh.position.set(p.x, terrainH(p.x, p.y), p.y);
+  playerMesh.rotation.y = Math.atan2(Math.cos(p.face), Math.sin(p.face));
+  var sw = p.moving ? Math.sin(p.walkPhase) : 0;
+  pp.legL.rotation.x = sw * 0.55;
+  pp.legR.rotation.x = -sw * 0.55;
+  pp.armL.rotation.x = -sw * 0.4;
+  var swingA = 0;
+  if (p.swingT > 0) { var k = 1 - p.swingT / p.swingDur; swingA = -1.1 + k * 2.4; }
+  pp.armR.rotation.x = sw * 0.3 + swingA;
+  var tool = visibleWeapon();
+  pp.axe.visible = tool === 'axe';
+  pp.spear.visible = tool === 'spear';
+  pp.torch.visible = tool === 'torch';
+  if (pp.torch.userData.flame) {
+    var tf = 1 + Math.sin(G.time * 9) * 0.15;
+    pp.torch.userData.flame.scale.set(tf, 1 + Math.sin(G.time * 12) * 0.2, tf);
+  }
+  playerMesh.visible = !p.dead;
+}
+var fxBars = [];
+/* Critic round-2 P1-1: an enemy HP bar must never read as UI or float. */
+function hpBarHidden(sx, sy, w, h, rects) {
+  if (sx < 40 || sy < 40 || sx > w - 40 || sy > h - 40) return true;
+  for (var i = 0; i < rects.length; i++) {
+    var r = rects[i];
+    var rl = r.left - 4, rt = r.top - 4, rr = r.left + r.width + 4, rb = r.top + r.height + 4;
+    if (sx >= rl && sx <= rr && sy >= rt && sy <= rb) return true;
+  }
+  return false;
+}
+/* Screen rects of the always-on HUD panels plus the transient ones. */
+function uiBlockerRects() {
+  var ids = ['hud-tl', 'hud-header', 'craft-panel', 'hotbar-wrap', 'minimap-wrap'];
+  var out = [];
+  for (var i = 0; i < ids.length; i++) {
+    var el = null;
+    try { el = document.getElementById(ids[i]); } catch (e) { el = null; }
+    if (!el || !el.getBoundingClientRect) continue;
+    var r = el.getBoundingClientRect();
+    if (r && r.width > 0 && r.height > 0) out.push(r);
+  }
+  var extra = ['fire-hint', 'warn'];
+  for (var j = 0; j < extra.length; j++) {
+    var ex = null;
+    try { ex = document.getElementById(extra[j]); } catch (e) { ex = null; }
+    if (!ex || !ex.getBoundingClientRect || !ex.style || ex.style.display === 'none') continue;
+    var er = ex.getBoundingClientRect();
+    if (er && er.width > 0 && er.height > 0) out.push(er);
+  }
+  return out;
+}
+/* Foliage occlusion (critic round-2 P1-1): hide an enemy's bar when a. */
+function barOccluded(e) {
+  if (!HAS_3D || !raycaster || !camera || !worldGroup) return false;
+  if (G.time - (e._occT || -1) < 0.15 && e._occ !== undefined) return e._occ;
+  e._occT = G.time;
+  try {
+    var hx = e.x, hy = terrainH(e.x, e.y) + 2.1, hz = e.y;
+    var dx = hx - camera.position.x, dy = hy - camera.position.y, dz = hz - camera.position.z;
+    var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (dist < 0.5) { e._occ = false; return false; }
+    raycaster.set(camera.position, new THREE.Vector3(dx / dist, dy / dist, dz / dist));
+    raycaster.far = dist - 0.4;
+    var targets = [];
+    for (var i = 0; i < G.nodes.length; i++) {
+      var n = G.nodes[i];
+      if (n.alive && n.mesh && (n.kind === 'palm' || n.kind === 'tree')) targets.push(n.mesh);
+    }
+    e._occ = raycaster.intersectObjects(targets, true).length > 0;
+  } catch (err) { e._occ = false; }
+  return e._occ;
+}
+function syncFx() {
+  var fx = document.getElementById('fx');
+  if (!fx) return;
+  var blockers = uiBlockerRects();
+  /* Bars are gameplay HUD only: hide them all while a modal overlay is. */
+  var hideAll = G.state !== 'playing';
+  var ho = null;
+  try { ho = document.getElementById('help-overlay'); } catch (e) { ho = null; }
+  if (ho && ho.classList && !ho.classList.contains('hidden')) hideAll = true;
+  var want = [];
+  var px = G.player ? G.player.x : 0, py = G.player ? G.player.y : 0;
+  for (var i = 0; i < G.enemies.length; i++) {
+    var e = G.enemies[i];
+    /* Only bar enemies near the player: a far crab's bar floating over the
+       header is clutter, not information. */
+    if (!e.dead && dist2(e.x, e.y, px, py) < 225) want.push({ obj: e, frac: e.hp / e.maxHp, cls: '', h: 2.1 });
+  }
+  for (var j = 0; j < G.nodes.length; j++) {
+    var n = G.nodes[j];
+    if (n.alive && n.hp < n.maxHp && dist2(n.x, n.y, px, py) < 144) want.push({ obj: n, frac: n.hp / n.maxHp, cls: 'nodebar', h: 2.4 * n.size });
+  }
+  for (var k = 0; k < G.structures.length; k++) {
+    var s = G.structures[k];
+    if (s.kind === 'spikes' && s.hp < CFG.spikeHp && dist2(s.x, s.y, px, py) < 144) want.push({ obj: s, frac: s.hp / CFG.spikeHp, cls: 'structbar', h: 1.2 });
+  }
+  var used = [];
+  for (var w = 0; w < want.length; w++) {
+    var it = want[w], bar = null;
+    for (var b = 0; b < fxBars.length; b++) if (fxBars[b].obj === it.obj) { bar = fxBars[b]; break; }
+    if (!bar) {
+      var el = document.createElement('div');
+      el.className = 'hpbar ' + it.cls;
+      var fill = document.createElement('div');
+      el.appendChild(fill);
+      fx.appendChild(el);
+      bar = { obj: it.obj, el: el, fill: fill };
+      fxBars.push(bar);
+    }
+    bar.el.className = 'hpbar ' + it.cls;
+    bar.fill.style.width = Math.round(clamp(it.frac, 0, 1) * 100) + '%';
+    var sp = project(it.obj.x, it.obj.y, it.h);
+    var hideBar = hideAll || sp.behind || hpBarHidden(sp.x, sp.y, window.innerWidth, window.innerHeight, blockers) ||
+      (it.cls === '' && barOccluded(it.obj));
+    if (hideBar) {
+      bar.el.style.display = 'none';
+    } else {
+      bar.el.style.left = sp.x + 'px';
+      bar.el.style.top = sp.y + 'px';
+      bar.el.style.display = 'block';
+    }
+    used.push(bar);
+  }
+  for (var u = fxBars.length - 1; u >= 0; u--) {
+    if (used.indexOf(fxBars[u]) < 0) {
+      fxBars[u].el.style.display = 'none';
+    }
+  }
+  for (var q = 0; q < G.popups.length; q++) {
+    var pu = G.popups[q];
+    if (!pu.el) {
+      pu.el = document.createElement('div');
+      pu.el.className = 'fx-pop';
+      pu.el.textContent = pu.text;
+      pu.el.style.color = pu.color;
+      fx.appendChild(pu.el);
+    }
+    var pp = project(pu.x, pu.y, 2.2);
+    if (pp.behind || pp.x < -40 || pp.x > window.innerWidth + 40 || pp.y < -40 || pp.y > window.innerHeight + 40) {
+      pu.el.style.display = 'none';
+    } else {
+      pu.el.style.display = 'block';
+      pu.el.style.left = pp.x + 'px';
+      pu.el.style.top = (pp.y - pu.life * 34) + 'px';
+      pu.el.style.opacity = clamp(1.4 - pu.life, 0, 1);
+    }
+  }
+}
+function syncGhost() {
+  if (!ghostRing) return;
+  if (!G.placement || G.state !== 'playing') {
+    ghostRing.visible = false;
+    if (ghostMesh) ghostMesh.visible = false;
+    return;
+  }
+  var gt = ghostTile(), ok = placementValid(gt.x, gt.y);
+  var gy = terrainH(gt.x + 0.5, gt.y + 0.5);
+  ghostRing.position.set(gt.x + 0.5, gy + 0.05, gt.y + 0.5);
+  ghostRing.material.color.setHex(ok ? 0x50ff78 : 0xff3c28);
+  ghostRing.visible = true;
+  var kind = G.placement.recipe.id;
+  if (!ghostMesh || ghostMesh.userData.kind !== kind) {
+    if (ghostMesh) { scene.remove(ghostMesh); disposeGroup(ghostMesh); }
+    ghostMesh = buildStructureMesh(kind);
+    ghostMesh.userData.kind = kind;
+    ghostMesh.traverse(function (o) {
+      if (o.isMesh) {
+        o.material = new THREE.MeshBasicMaterial({ color: ok ? 0x50ff78 : 0xff3c28, transparent: true, opacity: 0.5 });
+        o.castShadow = false;
+      }
+    });
+    scene.add(ghostMesh);
+  }
+  ghostMesh.position.set(gt.x + 0.5, gy, gt.y + 0.5);
+  /* Fix round 5: the ghost shows the chosen fence orientation (R key). */
+  ghostMesh.rotation.y = G.placeRot || 0;
+  ghostMesh.visible = true;
+}
+function syncAllMeshes(first) {
+  if (!worldGroup) return;
+  for (var i = 0; i < G.nodes.length; i++) syncNodeMesh(G.nodes[i]);
+  for (var j = 0; j < G.enemies.length; j++) syncEnemyMesh(G.enemies[j]);
+  for (var k = 0; k < G.structures.length; k++) syncStructureMesh(G.structures[k]);
+  for (var m = 0; m < G.pickups.length; m++) {
+    var pk = G.pickups[m];
+    if (!pk.mesh) { pk.mesh = buildPickupMesh(pk.kind); worldGroup.add(pk.mesh); }
+    pk.mesh.position.set(pk.x, terrainH(pk.x, pk.y) + 0.08 + Math.abs(Math.sin(pk.t * 5)) * 0.14, pk.y);
+    pk.mesh.rotation.y = Math.sin(pk.t * 2) * 0.4;
+  }
+  syncPlayerMesh();
+}
+function threeRender() {
+  var L = lightingParams();
+  G.light = L;
+  updateCamera();
+  var t = G.time, p = G.player;
+  var sunA = L.sunAz;
+  sunLight.position.set(G.cam.x + Math.cos(sunA) * 30, G.isNight ? 18 : 26, G.cam.y + Math.sin(sunA) * 30);
+  sunLight.target.position.set(G.cam.x, 0, G.cam.y);
+  sunLight.intensity = L.sunI;
+  sunLight.color.setHex(G.isNight ? 0x8fa8ff : 0xfff2d0);
+  hemiLight.intensity = L.hemiI;
+  scene.background.setHex(L.sky);
+  scene.fog.color.setHex(L.sky);
+  if (starPoints) starPoints.material.opacity = clamp((L.nf - 0.25) * 1.4, 0, 0.85);
+  if (oceanMesh) {
+    TEX.water.offset.x = (t * 0.012) % 1;
+    TEX.water.offset.y = (t * 0.007) % 1;
+    oceanMesh.material.color.setHex(G.isNight ? 0x0d2f52 : 0x2fb3c9);
+    /* Rolling swell: displace the segmented ocean plane (critic P2-5). */
+    if (oceanGeo && oceanBase) {
+      var pos = oceanGeo.attributes.position, arr = pos.array;
+      for (var wi = 0; wi < arr.length; wi += 3) {
+        arr[wi + 2] = 0.14 * Math.sin(oceanBase[wi] * 0.22 + t * 1.3) * Math.cos(oceanBase[wi + 1] * 0.19 + t * 0.9);
+      }
+      pos.needsUpdate = true;
+    }
+    if (foamMesh) foamMesh.material.opacity = (G.isNight ? 0.22 : 0.5) + 0.08 * Math.sin(t * 1.2);
+  }
+  syncAllMeshes(false);
+  /* Fire lights: nearest lit campfires + torch. */
+  var fires = [];
+  for (var i = 0; i < G.structures.length; i++) {
+    var s = G.structures[i];
+    if (s.kind === 'campfire' && s.burn > 0) fires.push(s);
+  }
+  fires.sort(function (a, b) { return dist2(a.x, a.y, p.x, p.y) - dist2(b.x, b.y, p.x, p.y); });
+  var tl = torchLightState();
+  for (var li = 0; li < 3; li++) {
+    var pl = fireLights[li];
+    if (li < fires.length) {
+      var f = fires[li];
+      pl.position.set(f.x, terrainH(f.x, f.y) + 0.8, f.y);
+      pl.intensity = 2.2 + Math.sin(t * 7 + f.x) * 0.5;
+      pl.visible = true;
+    } else if (li === 2 && tl.on) {
+      pl.position.set(p.x, terrainH(p.x, p.y) + 1.6, p.y);
+      pl.intensity = tl.intensity + Math.sin(t * 9) * 0.25;
+      pl.visible = true;
+    } else pl.visible = false;
+  }
+  /* Particles (G.parts z is in 2.5D px units: scale to world height). */
+  var n = Math.min(G.parts.length, 240);
+  for (var q = 0; q < n; q++) {
+    var pt = G.parts[q];
+    partPos[q * 3] = pt.x;
+    partPos[q * 3 + 1] = pt.z * 0.09 + 0.15;
+    partPos[q * 3 + 2] = pt.y;
+    var c = new THREE.Color(pt.color);
+    partCol[q * 3] = c.r; partCol[q * 3 + 1] = c.g; partCol[q * 3 + 2] = c.b;
+  }
+  partPoints.geometry.setDrawRange(0, n);
+  partPoints.geometry.attributes.position.needsUpdate = true;
+  partPoints.geometry.attributes.color.needsUpdate = true;
+  syncGhost();
+  syncFx();
+  var shx = G.shake > 0 ? (Math.random() - 0.5) * 0.4 * G.shake : 0;
+  camera.position.x += shx;
+  camera.position.y += (Math.random() - 0.5) * 0.4 * G.shake;
+  renderer.render(scene, camera);
+  document.getElementById('vignette').style.opacity = G.hurtFlash > 0 ? Math.min(1, G.hurtFlash * 2).toFixed(2) : '0';
+}
+function render() {
+  if (!HAS_3D) { G.light = lightingParams(); return; }
+  if (!renderer) return;
+  threeRender();
+}
+function drawBar(x, y, w, frac, color) { /* kept for API parity; bars are HTML in 3D */ }
+
+/* ---------------- 16. Minimap ---------------- */
+var canvas, mmCv, mmCtx;
+function drawMinimap() {
+  if (!mmCtx || !G.tiles) return;
+  var S = 176, sc = S / CFG.worldW;
+  mmCtx.fillStyle = '#0b2233'; mmCtx.fillRect(0, 0, S, S);
+  var cols = ['#1d7fa8', '#37c2d8', '#eed69c', '#5cb83f', '#359a35', '#8d8d94', '#46b5d8', '#e0b96e', '#f2f6fa'];
+  for (var y = 0; y < CFG.worldH; y++) {
+    for (var x = 0; x < CFG.worldW; x++) {
+      mmCtx.fillStyle = cols[G.tiles[y * CFG.worldW + x]];
+      mmCtx.fillRect(x * sc, y * sc, sc + 0.5, sc + 0.5);
+    }
+  }
+  for (var i = 0; i < G.structures.length; i++) {
+    var s = G.structures[i];
+    mmCtx.fillStyle = s.kind === 'campfire' ? '#ff9a2a' : s.kind === 'shelter' ? '#ffd26e' : '#c9a86a';
+    mmCtx.fillRect(s.x * sc - 2, s.y * sc - 2, 5, 5);
+  }
+  for (var e = 0; e < G.enemies.length; e++) {
+    mmCtx.fillStyle = '#ff2a1a';
+    mmCtx.beginPath(); mmCtx.arc(G.enemies[e].x * sc, G.enemies[e].y * sc, 2.6, 0, TAU); mmCtx.fill();
+  }
+  if (G.player) {
+    mmCtx.fillStyle = '#ffffff';
+    mmCtx.beginPath(); mmCtx.arc(G.player.x * sc, G.player.y * sc, 3.4, 0, TAU); mmCtx.fill();
+    mmCtx.strokeStyle = '#fff'; mmCtx.lineWidth = 1.5;
+    mmCtx.beginPath(); mmCtx.moveTo(G.player.x * sc, G.player.y * sc);
+    mmCtx.lineTo(G.player.x * sc + Math.cos(G.player.face) * 8, G.player.y * sc + Math.sin(G.player.face) * 8);
+    mmCtx.stroke();
+  }
+}
+
+/* ---------------- 17. HUD (DOM) ---------------- */
+var toastTimer = null;
+function toast(msg) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.style.opacity = '0'; }, 2600);
+}
+function showWarn(msg) { G.warnText = msg; }
+function updateHud() {
+  var p = G.player;
+  if (!p) return;
+  var dl = document.getElementById('day-label');
+  /* Phase clock (user request 1 Dec 2026): remaining time of the current
+     phase — Day 120 s / Night 120 s (CFG.dayLen / CFG.nightLen). */
+  dl.innerHTML = (G.isNight ? 'Night ' : 'Day ') + G.day + (G.isNight ? ' &#9789; ' : ' &#9728; ') + '· ' + fmtClock(phaseRemaining(G.isNight, G.cycleT));
+  document.getElementById('hp-fill').style.width = Math.round(p.hp) + '%';
+  document.getElementById('hp-text').textContent = Math.round(p.hp);
+  document.getElementById('hg-fill').style.width = Math.round(p.hunger) + '%';
+  document.getElementById('hg-text').textContent = Math.round(p.hunger) + '%';
+  document.getElementById('objective').textContent =
+    'Survive ' + (CFG.winDay - 1) + ' days — Day ' + G.day + ' of ' + (CFG.winDay - 1) + '  •  Rescue at dawn of Day ' + CFG.winDay + '  •  ' +
+    (G.isNight ? 'Night (' + CFG.nightLen + 's): stay warm near fire — stalkers hunt' : 'Day (' + CFG.dayLen + 's): gather and build');
+  document.getElementById('mat-counts').innerHTML =
+    'Wood ' + G.inv.wood + ' &nbsp; Stone ' + G.inv.stone + ' &nbsp; Fiber ' + G.inv.fiber + ' &nbsp; Coconut ' + G.inv.coconut;
+  var w = document.getElementById('warn');
+  if (G.warnText) { w.textContent = G.warnText; w.style.display = 'block'; G.warnText = null; }
+  else w.style.display = 'none';
+  renderFireHint();
+  renderPlaceHint();
+}
+/* Fix round 6 (user, 1 Dec 2026): "bagaimana mutarnya?" — the R key. */
+function renderPlaceHint() {
+  var el = document.getElementById('place-hint');
+  if (!el) return;
+  if (!G.placement || G.state !== 'playing') { el.style.display = 'none'; return; }
+  var rot = G.placeRot ? '90°' : '0°';
+  el.textContent = 'Placing ' + structureName(G.placement.recipe.id) +
+    (G.placement.recipe.id === 'spikes' ? ' — Press R to rotate (' + rot + ')' : '') +
+    ' · Left-click to place · Esc to cancel';
+  el.style.display = 'block';
+}
+function buildHotbar() {
+  var hb = document.getElementById('hotbar');
+  hb.innerHTML = '';
+  for (var i = 0; i < 6; i++) {
+    (function (idx) {
+      var slot = G.hotbar[idx];
+      var d = document.createElement('div');
+      d.className = 'slot' + (idx === G.selected ? ' active' : '');
+      d.id = 'slot-' + idx;
+      d.title = slot.name + ' — press ' + (idx + 1) + ' or click';
+      var num = document.createElement('span'); num.className = 'num'; num.textContent = idx + 1;
+      var cv = document.createElement('canvas'); cv.width = 44; cv.height = 44;
+      drawIconInto(cv, slot.id);
+      var cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.id = 'cnt-' + idx;
+      d.appendChild(num); d.appendChild(cv); d.appendChild(cnt);
+      d.addEventListener('click', function () { selectSlot(idx); });
+      hb.appendChild(d);
+    })(i);
+  }
+  updateHotbar();
+}
+function updateHotbar() {
+  for (var i = 0; i < 6; i++) {
+    var slot = G.hotbar[i];
+    var d = document.getElementById('slot-' + i);
+    if (!d) continue;
+    d.className = 'slot' + (i === G.selected ? ' active' : '');
+    if (slot.kind === 'tool') d.title = slot.name + ' — ' + weaponDmgText(slot.id) + ' — press ' + (i + 1) + ' or click';
+    var cnt = document.getElementById('cnt-' + i);
+    if (slot.kind === 'res') cnt.textContent = G.inv[slot.id] > 0 ? G.inv[slot.id] : '';
+    else cnt.textContent = G.toolLevel[slot.id] >= 2 ? 'Lv2' : '';
+  }
+  /* EAT button dims when there is nothing to eat — the click still explains
+     what to do (tryEat toasts 'No coconuts — chop palm trees'). */
+  var eb = document.getElementById('btn-eat');
+  if (eb && eb.classList) eb.classList.toggle('no-food', (G.inv.coconut || 0) <= 0);
+}
+function buildCraftPanel() {
+  var list = document.getElementById('craft-list');
+  list.innerHTML = '';
+  for (var i = 0; i < RECIPES.length; i++) {
+    (function (r, idx) {
+      /* Fix round 6 (user, 1 Dec 2026): rows are CLICKABLE again — click. */
+      var b = document.createElement('div');
+      b.className = 'craft-row'; b.id = 'craft-' + r.id;
+      var cv = document.createElement('canvas'); cv.width = 34; cv.height = 34;
+      drawIconInto(cv, r.icon);
+      var nm = document.createElement('span'); nm.textContent = r.name;
+      var dmg = null;
+      if (r.kind === 'tool') { dmg = document.createElement('span'); dmg.className = 'dmg'; dmg.textContent = weaponDmgText(r.id); }
+      var cost = document.createElement('span'); cost.className = 'cost'; cost.textContent = costText(r.cost);
+      b.appendChild(cv); b.appendChild(nm); if (dmg) b.appendChild(dmg); b.appendChild(cost);
+      b.title = r.hint + ' — click to craft' +
+        (r.kind === 'tool' ? ' (select tool with ' + (idx + 1) + ')' : ' (place with left-click)');
+      b.addEventListener('click', function () { tryCraft(r); });
+      list.appendChild(b);
+    })(RECIPES[i], i);
+  }
+  refreshCraftPanel();
+}
+function refreshCraftPanel() {
+  for (var i = 0; i < RECIPES.length; i++) {
+    var r = RECIPES[i];
+    var b = document.getElementById('craft-' + r.id);
+    if (!b) continue;
+    var maxed = r.kind === 'tool' && G.toolLevel[r.id] >= 2;
+    var afford = canAfford(r.cost);
+    /* Fix round 6: rows are clickable again (user decision) — the. */
+    b.classList.toggle('cant-afford', maxed || !afford);
+    b.classList.toggle('can-craft', !maxed && afford);
+    b.classList.toggle('armed', !!(G.placement && G.placement.recipe.id === r.id));
+    if (maxed) b.querySelector('.cost').textContent = 'MAX';
+    else b.querySelector('.cost').innerHTML = costHtml(r.cost);
+  }
+  updateHud();
+}
+
+/* ---------------- 18. Deterministic screenshot autopilot ---------------- */
+function queryParam(name) {
+  try {
+    var m = new RegExp('[?&]' + name + '=([^&]*)').exec(window.location.search || '');
+    return m ? decodeURIComponent(m[1]) : null;
+  } catch (e) { return null; }
+}
+function nearestNodeOf(kind, fromX, fromY) {
+  var best = null, bd = 1e9;
+  for (var i = 0; i < G.nodes.length; i++) {
+    var n = G.nodes[i];
+    if (!n.alive || n.kind !== kind) continue;
+    var d2 = dist2(fromX, fromY, n.x, n.y);
+    if (d2 < bd) { bd = d2; best = n; }
+  }
+  return best;
+}
+function placeStructure(kind, x, y) {
+  G.structures.push({ kind: kind, x: x, y: y, hp: kind === 'spikes' ? CFG.spikeHp : 999,
+    burn: kind === 'campfire' ? CFG.campfireBurn : 0, mesh: null });
+}
+/* First walkable tile centre near (x,y) + (dx,dy), for staging structures
+   in screenshot shots. Returns world coords or null. */
+function walkableNear(x, y, dx, dy) {
+  /* Staging helper: first walkable tile centre near (x,y) + (dx,dy). */
+  var bx = Math.floor(x) + dx, by = Math.floor(y) + dy;
+  for (var r = 0; r <= 4; r++) {
+    for (var oy = -r; oy <= r; oy++) for (var ox = -r; ox <= r; ox++) {
+      if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue;
+      var tx = bx + ox, ty = by + oy;
+      if (isWalkableTile(tx + 0.5, ty + 0.5)) return { x: tx + 0.5, y: ty + 0.5 };
+    }
+  }
+  return null;
+}
+/* Push every live node within clearR of (cx,cy) outward to pushR, so no. */
+function pushNodesAway(cx, cy, clearR, pushR) {
+  for (var ni = 0; ni < G.nodes.length; ni++) {
+    var nd = G.nodes[ni];
+    if (!nd.alive) continue;
+    var dd = Math.sqrt(dist2(cx, cy, nd.x, nd.y));
+    if (dd < clearR && dd > 0.01) {
+      var ux = (nd.x - cx) / dd, uy = (nd.y - cy) / dd;
+      nd.x = cx + ux * pushR; nd.y = cy + uy * pushR;
+    }
+  }
+}
+function applyShot(mode) {
+  var seed = parseInt(queryParam('seed') || '1337', 10);
+  startGame(seed);
+  var p = G.player;
+  if (mode === 'day') {
+    G.cycleT = 8; G.isNight = false; G.day = 1;
+    /* Cover staging uses exactly two threats (the staged crab + boar). */
+    clearEnemies();
+    /* Keep the ambient spawn director quiet during the shot (same class. */
+    G.spawnT = 9999;
+    var bp = null, bd = 1e9;
+    for (var yy = 0; yy < CFG.worldH; yy++) for (var xx = 0; xx < CFG.worldW; xx++) {
+      if (tileAt(xx, yy) !== T.SAND) continue;
+      var d2 = dist2(xx, yy, 40, 66);
+      if (d2 < bd) { bd = d2; bp = { x: xx, y: yy }; }
+    }
+    if (bp) { p.x = bp.x + 0.5; p.y = bp.y + 0.5; }
+    /* Cover staging: pull the player onto a flat 5x5 grass/forest patch
+       (the old pull landed on the river's rock bank and hid the fire). */
+    var flat = null;
+    for (var ry = 0; ry < 12 && !flat; ry++) for (var rx = -6; rx <= 6 && !flat; rx++) {
+      var cx = Math.round(p.x) + rx, cy = Math.round(p.y) - 5 - ry;
+      var t0 = tileAt(cx, cy);
+      if (t0 !== T.GRASS && t0 !== T.FOREST) continue;
+      var ok = true;
+      for (var dy = -2; dy <= 2 && ok; dy++) for (var dx = -2; dx <= 2 && ok; dx++) {
+        var t2 = tileAt(cx + dx, cy + dy);
+        if (t2 !== T.GRASS && t2 !== T.FOREST) ok = false;
+      }
+      if (ok) flat = { x: cx + 0.5, y: cy + 0.5 };
+    }
+    if (flat) { p.x = flat.x; p.y = flat.y; }
+    else { var inland = walkableNear(p.x, p.y, 0, -5); if (inland) { p.x = inland.x; p.y = inland.y; } }
+    /* Cover: push nodes well away from the player so no tree or palm. */
+    pushNodesAway(p.x, p.y, 4.5, 5.5);
+    var palm = nearestNodeOf('palm', p.x, p.y);
+    if (palm) {
+      if (dist2(p.x, p.y, palm.x, palm.y) > 16) {
+        var px2 = p.x + 4.5, py2 = p.y - 0.5, tt = tileAt(px2, py2);
+        if (tt === T.GRASS || tt === T.SAND || tt === T.FOREST) { palm.x = px2; palm.y = py2; }
+      }
+      p.face = angleTo(p.x, p.y, palm.x, palm.y);
+    }
+    /* Cover must sell the whole game at a glance: a built campfire +
+       shelter, visible threats, and a full-looking hotbar in one frame. */
+    G.inv = { wood: 12, stone: 8, fiber: 3, coconut: 4 };
+    var cfSpot = walkableNear(p.x, p.y, -2, 1);
+    if (cfSpot) placeStructure('campfire', cfSpot.x, cfSpot.y);
+    var shSpot = walkableNear(p.x, p.y, -3, -2);
+    if (shSpot) placeStructure('shelter', shSpot.x, shSpot.y);
+    var e1 = spawnEnemy('crab', p.x + 4.5, p.y + 1.5);
+    if (e1) e1.state = 'chase';
+    var e2 = spawnEnemy('boar', p.x - 5, p.y + 3);
+    if (e2) e2.state = 'chase';
+    /* Staged enemies stand still during the 90-step settle (their think. */
+    if (e1) pushNodesAway(e1.x, e1.y, 2.0, 3.0);
+    if (e2) pushNodesAway(e2.x, e2.y, 2.0, 3.0);
+    pushNodesAway(p.x, p.y, 4.5, 5.5);
+    if (e1) pushNodesAway(e1.x, e1.y, 2.0, 3.0);
+    if (e2) pushNodesAway(e2.x, e2.y, 2.0, 3.0);
+    selectSlot(0);
+    updateHotbar(); refreshCraftPanel();
+  } else if (mode === 'night') {
+    G.cycleT = 20; G.isNight = true; G.day = 1;
+    placeStructure('campfire', p.x + 1.5, p.y - 1.5);
+    selectSlot(2);
+    var s1 = spawnEnemy('stalker', p.x + 5.5, p.y + 2);
+    if (s1) s1.state = 'chase';
+    var c1 = spawnEnemy('crab', p.x - 4.5, p.y + 3);
+    if (c1) c1.state = 'chase';
+    p.face = angleTo(p.x, p.y, p.x + 5.5, p.y + 2);
+  } else if (mode === 'build') {
+    G.cycleT = 55; G.isNight = false; G.day = 1;
+    G.inv = { wood: 15, stone: 8, fiber: 4, coconut: 3 };
+    var palm2 = nearestNodeOf('palm', p.x, p.y);
+    if (palm2) {
+      /* Fix round 6 P2-3 (revised): the player stood 2.2u SOUTH of the. */
+      p.x = palm2.x + 2.2; p.y = palm2.y;
+      p.face = angleTo(p.x, p.y, palm2.x, palm2.y);
+      p.swingT = 0.2; p.swingDur = 0.35;
+      burst(palm2.x, palm2.y, 14, '#c9a86a', 6, 2, 3);
+    }
+    placeStructure('campfire', p.x + 1.8, p.y + 2.4);
+    placeStructure('shelter', p.x - 3.5, p.y - 2);
+    placeStructure('spikes', p.x + 3.5, p.y + 1.5);
+    placeStructure('spikes', p.x + 3.5, p.y + 2.5);
+    selectSlot(0);
+    updateHotbar(); refreshCraftPanel();
+  } else if (mode === 'threat') {
+    G.cycleT = 30; G.isNight = true; G.day = 1;
+    placeStructure('campfire', p.x + 2, p.y - 2);
+    selectSlot(1);
+    var t1 = spawnEnemy('crab', p.x + 3.5, p.y + 1.5);
+    var t2 = spawnEnemy('boar', p.x - 4, p.y - 2);
+    var t3 = spawnEnemy('stalker', p.x + 5, p.y - 3);
+    if (t1) t1.state = 'chase';
+    if (t2) t2.state = 'chase';
+    if (t3) t3.state = 'chase';
+    p.face = angleTo(p.x, p.y, p.x + 5, p.y - 3);
+    updateHud();
+  } else if (mode === 'help') {
+    /* How-to-play evidence shot: plain day, no staging tricks. */
+    G.cycleT = 8; G.isNight = false; G.day = 1;
+    selectSlot(0);
+  } else if (mode === 'hint') {
+    /* Fire-hint evidence shot: night, player cold and far from any fire,
+       axe selected so the torch tier of the hint shows. No campfire. */
+    G.cycleT = 20; G.isNight = true; G.day = 1;
+    selectSlot(0);
+    var h1 = spawnEnemy('stalker', p.x + 5, p.y + 2);
+    if (h1) h1.state = 'chase';
+    var h2 = spawnEnemy('crab', p.x - 4, p.y + 3);
+    if (h2) h2.state = 'chase';
+    p.face = angleTo(p.x, p.y, p.x + 5, p.y + 2);
+  }
+  G.cam.zoom = mode === 'day' ? 1.45 : 1.25;
+  G.cam.angle = Math.PI / 4;
+  G.cam.x = p.x; G.cam.y = p.y;
+  G.shotGod = 20;
+  for (var i = 0; i < 90; i++) update(1 / 60);
+  G.shotSettled = 90;
+  if (mode === 'threat') { p.hp = 62; p.hunger = 40; }
+  else if (mode === 'night') { p.hp = 90; p.hunger = 65; }
+  else { p.hp = 100; p.hunger = 100; }
+  G.coldTimer = 0;
+  updateHud();
+  if (mode === 'help') { openHelp(); }
+  if (mode === 'hint') renderFireHint();
+  try { window.__shotReady = true; } catch (e) {}
+}
+
+/* ---------------- 19. Boot + main loop ---------------- */
+function resize() {
+  var w = window.innerWidth, h = window.innerHeight;
+  G.viewCx = w / 2;
+  G.viewCy = h / 2;
+  if (HAS_3D && renderer) {
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  } else if (canvas) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+  }
+}
+var lastT = 0, acc = 0, hudT = 0, mmT = 0;
+var STEP = 1 / 60;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  var now = ts || 0;
+  var dt = clamp((now - lastT) / 1000 || 0.016, 0.001, 0.05);
+  lastT = now;
+  if (G.state === 'menu') {
+    G.time += dt;
+    G.cam.x = 40 + Math.sin(G.time * 0.05) * 3;
+    G.cam.y = 50 + Math.cos(G.time * 0.04) * 2;
+  } else {
+    acc += dt;
+    var n = 0;
+    while (acc >= STEP && n < 5) { update(STEP); acc -= STEP; n++; }
+    if (n === 5) acc = 0;
+  }
+  render();
+  renderCharPreviews();
+  hudT += dt;
+  if (hudT > 0.1) { hudT = 0; updateHud(); }
+  mmT += dt;
+  if (mmT > 0.15) { mmT = 0; drawMinimap(); }
+}
+function boot() {
+  if (typeof console !== 'undefined' && console.info) console.info('[Castaway3D] boot: HAS_3D=' + HAS_3D);
+  canvas = document.getElementById('game');
+  mmCv = document.getElementById('minimap');
+  mmCtx = mmCv.getContext('2d');
+  if (!HAS_3D) {
+    showFatalOverlay('FILE three.min.js NOT FOUND',
+      'File three.min.js was not found — extract the ZIP first (right-click → Extract All), then open game/index.html. Do not open index.html on its own.',
+      'Open game/index.html from the extracted folder.');
+  } else {
+    initThree();
+  }
+  if (typeof console !== 'undefined' && console.info) console.info('[Castaway3D] renderer: ' + (renderer ? 'OK' : 'NONE (logic-only)'));
+  resize();
+  window.addEventListener('resize', resize);
+  var gq = queryParam('gender');
+  if (gq === 'female' || gq === 'male') G.gender = gq;
+  genWorld(1337);
+  G.cam.x = G.player.x; G.cam.y = G.player.y;
+  if (HAS_3D) buildWorld3D();
+  buildCraftPanel();
+  buildHotbar();
+  setupInput();
+  document.getElementById('btn-start').addEventListener('click', function () { startGame(); });
+  document.getElementById('btn-restart').addEventListener('click', function () { startGame(); });
+  document.getElementById('btn-again').addEventListener('click', function () { startGame(); });
+  document.getElementById('char-male').addEventListener('click', function () { selectCharacter('male'); });
+  document.getElementById('char-female').addEventListener('click', function () { selectCharacter('female'); });
+  document.getElementById('help-btn').addEventListener('click', function () { openHelp(); });
+  document.getElementById('mute-btn').addEventListener('click', function () { AudioSys.toggleMute(); });
+  document.getElementById('pause-btn').addEventListener('click', function () { togglePause(); });
+  document.getElementById('btn-pause-resume').addEventListener('click', function () { closePause(); });
+  document.getElementById('btn-pause-restart').addEventListener('click', function () { startGame(); });
+  document.getElementById('btn-pause-help').addEventListener('click', function () { closePause(); openHelp(); });
+  document.getElementById('btn-pause-mute').addEventListener('click', function () { AudioSys.toggleMute(); });
+  document.getElementById('btn-help-close').addEventListener('click', function () { closeHelp(); });
+  document.getElementById('btn-eat').addEventListener('click', function () { tryEat(); });
+  document.getElementById('btn-demolish').addEventListener('click', function () { armDemolish(); });
+  document.getElementById('dc-yes').addEventListener('click', function () { var t = G.demolishTarget; hideDemolishConfirm(); if (t) demolishStructure(t); });
+  document.getElementById('dc-no').addEventListener('click', function () { hideDemolishConfirm(); });
+  document.getElementById('fire-hint-btn').addEventListener('click', function () { fireHintAction(fireHint().action); });
+  var cm = document.getElementById('char-male'), cf2 = document.getElementById('char-female');
+  if (cm && cm.classList) cm.classList.toggle('sel', G.gender === 'male');
+  if (cf2 && cf2.classList) cf2.classList.toggle('sel', G.gender === 'female');
+  initCharPreviews();
+  if (!hasCharPreview('male')) drawCharPreview(document.getElementById('char-prev-male'), 'male');
+  if (!hasCharPreview('female')) drawCharPreview(document.getElementById('char-prev-female'), 'female');
+  var shot = queryParam('shot');
+  if (shot === 'day' || shot === 'night' || shot === 'build' || shot === 'threat' || shot === 'help' || shot === 'hint') {
+    G.shotMode = shot;
+    applyShot(shot);
+  }
+  updateHud();
+  drawMinimap();
+  requestAnimationFrame(frame);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+</script>
+</body>
+</html>
